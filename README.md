@@ -58,6 +58,7 @@ En la barra **Alertas**, debajo de los controles:
 
 - **Antes del cierre:** suenan tres pitidos agudos si, en los últimos segundos de la vela en curso (10 por defecto), ▲ o ▼ llega al umbral (90 % por defecto). Suena una sola vez por vela, la primera vez que se cumple dentro de esa ventana.
 - **Al cierre:** suena una campana de dos notas si la vela que acaba de cerrar quedó con ▲ o ▼ en el umbral o más. Se evalúa 1,5 s después del cierre, para que lleguen las últimas operaciones.
+- **Solo si el patrón da "Bien":** con esta casilla marcada, las dos alertas suenan únicamente cuando, además del umbral, la señal del patrón va a favor del color de la vela (compra en vela alcista o venta en vela bajista). Si el patrón da "Cuidado" o no da señal (forma D o vela sin cuerpo), no suena. En la alerta antes del cierre se mira cómo viene la vela en ese momento, así que puede terminar cerrando distinto.
 
 Los botones ▶ prueban cada sonido. El navegador solo habilita el audio después de un clic en la página: si la abrís y no la tocás, no suena. Las alertas siguen funcionando con la pestaña en segundo plano, pero no con el navegador cerrado ni con la compu suspendida.
 
