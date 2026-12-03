@@ -589,7 +589,7 @@
       var ap = st && analyze(c0).pat;
       if (st && st.val >= S.thr && (!S.onlyBien || ap.verdict === "Bien")){
         lastPre = c0.time; soundPre();
-        showAlert("pre", "Faltan " + Math.ceil(left) + " s · vela " + hhmm(c0.time) + " marca " + st.side + " " + st.val + " % · patrón " + ap.shape + " " + ap.sideTxt);
+        showAlert("pre", "Faltan " + Math.ceil(left) + " s · vela " + hhmm(c0.time) + " marca " + st.side + " " + st.val + " % · patrón " + ap.shape + " " + ap.sideTxt + (ap.verdict ? " (" + ap.verdict + " por ahora)" : ""));
       }
     }
     // 2) Al cierre: la vela recién cerrada (con 1,5 s de margen para que lleguen los últimos datos)
