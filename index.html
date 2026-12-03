@@ -46,6 +46,10 @@
   .col{flex:1 0 92px;min-width:92px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
     padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
   .col.now{border-color:var(--gold)}
+  .col.hit{border-color:#3fbf6f;box-shadow:inset 0 0 0 1px #3fbf6f;background:#15281d}
+  .mark{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap}
+  .mark.hit{background:#3fbf6f;color:#0b1a10} .mark.ok{background:transparent;color:#7ee2a0;border:1px solid #2f6a43}
+  .mark.empty{visibility:hidden}
   .pct{font-size:19px;font-weight:700}
   .pat{font-size:11.5px;font-weight:650;border-radius:5px;padding:1px 6px;white-space:nowrap}
   .pat.buy{background:#123d22;color:#7ee2a0} .pat.sell{background:#4a1a14;color:#ffa595} .pat.none{background:#2a3140;color:var(--muted)}
@@ -131,7 +135,8 @@
   <section class="wrap">
     <div class="card"><h2>Perfil del período</h2><canvas id="gprof"></canvas>
       <div class="note">Máx. volumen: <b class="num" id="gpoc">—</b></div></div>
-    <div class="card"><h2>Por vela (la más nueva a la derecha)</h2><div id="cols"></div></div>
+    <div class="card"><h2>Por vela (la más nueva a la derecha)</h2><div id="cols"></div>
+      <div class="note"><span class="mark hit">✓ alerta</span> cerró en "Bien" y con ▲/▼ en el umbral o más (la que habría sonado con el filtro) · <span class="mark ok">✓ Bien</span> cerró a favor de la vela pero sin llegar al umbral<span id="hitsInfo"></span></div></div>
   </section>
 
   <details>
@@ -513,10 +518,15 @@
     if (n > 1){ $("prev").innerHTML = heroHTML(an[1], candles[1], true); $("prevTitle").textContent = "Vela anterior, cerrada (" + hhmm(candles[1].time) + ")"; }
     else $("prev").innerHTML = '<div class="note">Sin vela anterior.</div>';
 
-    var cols = $("cols"); cols.textContent = "";
+    var cols = $("cols"), hits = 0, oks = 0; cols.textContent = "";
     for (i = n - 1; i >= 0; i--){
       var c = candles[i], a = an[i], el = document.createElement("div");
-      el.className = "col" + (i === 0 ? " now" : "");
+      // Marca de velas cerradas a favor: "Bien" (señal a favor del color) y, si además llegó al umbral, la que habría alertado
+      var mk = "empty", st = strength(a);
+      if (i > 0 && a && a.pat.verdict === "Bien"){
+        if (st && st.val >= S.thr){ mk = "hit"; hits++; } else { mk = "ok"; oks++; }
+      }
+      el.className = "col" + (i === 0 ? " now" : "") + (mk === "hit" ? " hit" : "");
       var barColor = c.close < c.open ? css("--down") : c.close > c.open ? css("--up") : css("--flat");
       el.innerHTML =
         '<div class="pct num t-' + (a ? a.tone : "white") + '">' + (a ? arrow(a.dir) + a.pct : "—") + '</div>' +
@@ -526,11 +536,13 @@
         '<canvas></canvas>' +
         '<div class="vbar"><i style="height:' + (maxTot ? Math.round(tot[i] / maxTot * 100) : 0) + '%;background:' + barColor + '"></i></div>' +
         '<div class="cnt num">' + vol(tot[i]) + ' ' + unit() + '</div>' +
-        '<div class="time num">' + hhmm(c.time) + '</div>';
+        '<div class="time num">' + hhmm(c.time) + '</div>' +
+        '<div class="mark ' + mk + '">' + (mk === "hit" ? "✓ alerta" : mk === "ok" ? "✓ Bien" : "·") + '</div>';
       cols.appendChild(el);
       if (a) drawProfile(el.querySelector("canvas"), a.levels, a.max, c.ref, a.poc);
     }
     cols.scrollLeft = cols.scrollWidth;
+    $("hitsInfo").textContent = " — en pantalla: " + hits + " con alerta, " + oks + " Bien sin umbral, de " + (n - 1) + " velas cerradas.";
 
     var glv = levelsOf(all), gmax = 0, gpoc = null;
     for (i = 0; i < glv.length; i++) if (glv[i][1] > gmax){ gmax = glv[i][1]; gpoc = glv[i][0]; }
@@ -652,7 +664,7 @@
   $("measure").addEventListener("change", function(){ readControls(); save(); dirty = true; });
   $("countAll").addEventListener("change", function(){ readControls(); save(); });
   ["alPre", "alClose", "onlyBien", "thr", "preSecs"].forEach(function(id){
-    $(id).addEventListener("change", function(){ audio(); readControls(); save(); });
+    $(id).addEventListener("change", function(){ audio(); readControls(); save(); dirty = true; });
   });
   $("testPre").addEventListener("click", function(){ soundPre(); });
   $("testClose").addEventListener("click", function(){ soundClose(); });
