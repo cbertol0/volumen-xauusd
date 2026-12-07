@@ -641,11 +641,11 @@
 
   // Notificación al celular vía ntfy.sh (POST simple con JSON, sin preflight)
   function tfName(){ return S.bar < 60 ? S.bar + "s" : S.bar < 3600 ? "M" + S.bar / 60 : "H" + S.bar / 3600; }
-  function sendPush(title, msg){
+  function sendPush(title, msg, tags){
     if (!S.topic) return;
     try {
       fetch("https://ntfy.sh/", { method:"POST",
-        body: JSON.stringify({ topic:S.topic, title:title, message:msg, priority:5, tags:["bell"], click:location.href }) })
+        body: JSON.stringify({ topic:S.topic, title:title, message:msg, priority:5, tags:tags || ["bell"], click:location.href }) })
         .catch(function(){ showAlert("pre", "No se pudo mandar la notificación al celular"); });
     } catch(e){}
   }
@@ -840,8 +840,11 @@
         if (k > 0) continue;                                   // vela vieja: solo se registra
         var txt = "Cerró la vela " + hhmm(closed.time) + " con " + st.side + " " + st.val + " % · patrón " + cp.shape + " " + cp.sideTxt + (cp.verdict ? " (" + cp.verdict + ")" : "");
         if (S.alClose){ soundClose(); showAlert("close", txt); }
-        if (S.push) sendPush(S.symbol + " " + tfName() + " · " + st.side + " " + st.val + " %" + (cp.verdict === "Bien" ? " ✓" : ""),
-                             txt + " · cierre " + fmt(closed.close));
+        if (S.push){
+          var dir = tradeDir(st, cp);
+          sendPush((dir > 0 ? "COMPRAR" : "VENDER") + " · " + S.symbol + " " + tfName() + " · " + st.side + " " + st.val + " %" + (cp.verdict === "Bien" ? " ✓" : ""),
+                   txt + " · cierre " + fmt(closed.close), [dir > 0 ? "green_circle" : "red_circle"]);
+        }
       }
     }
   }
