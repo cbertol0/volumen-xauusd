@@ -1,0 +1,43 @@
+name: Prueba de filtros
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Días hacia atrás"
+        default: "60"
+  push:
+    branches: [main]
+    paths:
+      - "backtest/filtros.py"
+      - ".github/workflows/filtros.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: filtros
+  cancel-in-progress: true
+
+jobs:
+  filtros:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install websockets numpy
+      - name: Descargar datos y probar filtros
+        env:
+          DAYS: ${{ github.event.inputs.days || '60' }}
+        run: python backtest/filtros.py
+      - name: Guardar resultados en el repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backtest/resultados
+          git diff --cached --quiet || git commit -m "Resultados de la prueba de filtros [skip ci]"
+          git pull --rebase origin main
+          git push
