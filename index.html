@@ -117,6 +117,8 @@
   <label class="chk"><input id="alClose" type="checkbox"> Al cierre: si la vela cerró con el umbral</label>
   <label class="chk" title="La alerta suena solo si la señal del patrón (compra/venta) va a favor del color de la vela. En la alerta antes del cierre se mira cómo viene la vela en curso."><input id="onlyBien" type="checkbox"> Solo si el patrón da "Bien" (a favor de la vela)</label>
   <label class="chk">Umbral <input id="thr" type="number" min="50" max="100" value="90"> % (▲ o ▼)</label>
+  <label class="chk" title="Manda la alerta al cierre a tu celular con la app ntfy (gratis, sin cuenta). Suscribite en la app al mismo tema."><input id="push" type="checkbox"> 📱 Al celular (ntfy), tema <input id="topic" type="text" spellcheck="false" style="width:150px;min-width:0;padding:3px 5px"></label>
+  <button id="testPush" type="button">▶ Probar celular</button>
   <button id="testPre" type="button">▶ Sonido antes del cierre</button>
   <button id="testClose" type="button">▶ Sonido al cierre</button>
   <span id="alertMsg"></span>
@@ -164,7 +166,7 @@
 
   var $ = function(id){ return document.getElementById(id); };
   var S = { source:"binance", symbol:"", bar:900, period:10, dec:-1, measure:"vol", countAll:false,
-            alPre:false, alClose:false, onlyBien:false, thr:90, preSecs:10 };
+            alPre:false, alClose:false, onlyBien:false, push:false, topic:"", thr:90, preSecs:10 };
   try { var sv = JSON.parse(localStorage.getItem("volxau") || "null"); if (sv) for (var k in S) if (k in sv) S[k] = sv[k]; } catch(e){}
   if (!SOURCES[S.source]) S.source = "binance";
   if (!S.symbol) S.symbol = SOURCES[S.source].symbol;
@@ -573,6 +575,21 @@
   // Al cierre: campana de dos notas, más grave y larga
   function soundClose(){ tone(784, 0, 0.45, "triangle", 0.4); tone(523, 0.32, 0.8, "triangle", 0.4); }
 
+  // Notificación al celular vía ntfy.sh (POST simple con JSON, sin preflight)
+  function tfName(){ return S.bar < 60 ? S.bar + "s" : S.bar < 3600 ? "M" + S.bar / 60 : "H" + S.bar / 3600; }
+  function sendPush(title, msg){
+    if (!S.topic) return;
+    try {
+      fetch("https://ntfy.sh/", { method:"POST",
+        body: JSON.stringify({ topic:S.topic, title:title, message:msg, priority:4, tags:["bell"], click:location.href }) })
+        .catch(function(){ showAlert("pre", "No se pudo mandar la notificación al celular"); });
+    } catch(e){}
+  }
+  function randomTopic(){
+    var c = "abcdefghijkmnpqrstuvwxyz23456789", t = "volxau-";
+    for (var i = 0; i < 10; i++) t += c[Math.floor(Math.random() * c.length)];
+    return t;
+  }
   function strength(a){
     if (!a) return null;
     return a.up >= a.down ? { side:"▲", val:a.up } : { side:"▼", val:a.down };
@@ -611,9 +628,11 @@
       lastClosed = closed.time;
       st = strength(analyze(closed));
       var cp = st && analyze(closed).pat;
-      if (S.alClose && st && st.val >= S.thr && (!S.onlyBien || cp.verdict === "Bien")){
-        soundClose();
-        showAlert("close", "Cerró la vela " + hhmm(closed.time) + " con " + st.side + " " + st.val + " % · patrón " + cp.shape + " " + cp.sideTxt + (cp.verdict ? " (" + cp.verdict + ")" : ""));
+      if (st && st.val >= S.thr && (!S.onlyBien || cp.verdict === "Bien")){
+        var txt = "Cerró la vela " + hhmm(closed.time) + " con " + st.side + " " + st.val + " % · patrón " + cp.shape + " " + cp.sideTxt + (cp.verdict ? " (" + cp.verdict + ")" : "");
+        if (S.alClose){ soundClose(); showAlert("close", txt); }
+        if (S.push) sendPush(S.symbol + " " + tfName() + " · " + st.side + " " + st.val + " %" + (cp.verdict === "Bien" ? " ✓" : ""),
+                             txt + " · cierre " + fmt(closed.close));
       }
     }
   }
@@ -637,6 +656,7 @@
     $("countAll").checked = !!S.countAll;
     $("alPre").checked = !!S.alPre; $("alClose").checked = !!S.alClose;
     $("onlyBien").checked = !!S.onlyBien;
+    $("push").checked = !!S.push; $("topic").value = S.topic;
     $("thr").value = S.thr; $("preSecs").value = S.preSecs;
     $("measureBox").classList.toggle("hide", isTicks());
     $("countAllBox").classList.toggle("hide", !isTicks());
@@ -651,6 +671,10 @@
     S.countAll = $("countAll").checked;
     S.alPre = $("alPre").checked; S.alClose = $("alClose").checked;
     S.onlyBien = $("onlyBien").checked;
+    S.push = $("push").checked;
+    S.topic = $("topic").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+    if (S.push && !S.topic) S.topic = randomTopic();
+    $("topic").value = S.topic;
     S.thr = Math.max(50, Math.min(100, parseInt($("thr").value, 10) || 90));
     S.preSecs = Math.max(3, Math.min(120, parseInt($("preSecs").value, 10) || 10));
   }
@@ -663,8 +687,14 @@
   });
   $("measure").addEventListener("change", function(){ readControls(); save(); dirty = true; });
   $("countAll").addEventListener("change", function(){ readControls(); save(); });
-  ["alPre", "alClose", "onlyBien", "thr", "preSecs"].forEach(function(id){
+  ["alPre", "alClose", "onlyBien", "push", "topic", "thr", "preSecs"].forEach(function(id){
     $(id).addEventListener("change", function(){ audio(); readControls(); save(); dirty = true; });
+  });
+  $("testPush").addEventListener("click", function(){
+    readControls(); save();
+    if (!S.topic){ S.topic = randomTopic(); $("topic").value = S.topic; save(); }
+    sendPush("Prueba · Volumen XAUUSD", "Si ves esto, las alertas al cierre van a llegar a este celular (tema " + S.topic + ").");
+    showAlert("close", "Prueba enviada al tema " + S.topic);
   });
   $("testPre").addEventListener("click", function(){ soundPre(); });
   $("testClose").addEventListener("click", function(){ soundClose(); });

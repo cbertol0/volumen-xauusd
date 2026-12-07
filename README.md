@@ -60,6 +60,17 @@ En la barra **Alertas**, debajo de los controles:
 - **Al cierre:** suena una campana de dos notas si la vela que acaba de cerrar quedó con ▲ o ▼ en el umbral o más. Se evalúa 1,5 s después del cierre, para que lleguen las últimas operaciones.
 - **Solo si el patrón da "Bien":** con esta casilla marcada, las dos alertas suenan únicamente cuando, además del umbral, la señal del patrón va a favor del color de la vela (compra en vela alcista o venta en vela bajista). Si el patrón da "Cuidado" o no da señal (forma D o vela sin cuerpo), no suena. En la alerta antes del cierre se mira cómo viene la vela en ese momento, así que puede terminar cerrando distinto.
 
+### Notificación al celular (ntfy)
+
+La alerta al cierre también puede llegar al celular con [ntfy](https://ntfy.sh), gratis y sin cuenta:
+
+1. Instalá **ntfy** en el celular (Play Store o App Store).
+2. En la página, marcá **📱 Al celular (ntfy)**: se genera un tema al azar (por ejemplo `volxau-k3m9q2x7ab`). Podés poner otro, pero conviene que sea difícil de adivinar, porque cualquiera que sepa el nombre puede leer esos avisos.
+3. En la app, tocá **+** y suscribite a ese mismo tema.
+4. Probá con **▶ Probar celular**.
+
+Usa las mismas condiciones que la alerta al cierre (umbral y, si está marcado, "Bien"), aunque el sonido esté apagado. La página tiene que estar abierta en la compu: es la que detecta el cierre y manda el aviso.
+
 En el historial **Por vela**, las velas ya cerradas llevan una marca abajo de todo: **✓ alerta** (recuadro verde) si cerraron en "Bien" y con ▲/▼ en el umbral o más, o sea las que habrían hecho sonar la alerta al cierre con el filtro; y **✓ Bien** si cerraron a favor de la vela pero sin llegar al umbral. Debajo se cuenta cuántas hay de cada una en pantalla. Si cambiás el umbral, las marcas se recalculan.
 
 Los botones ▶ prueban cada sonido. El navegador solo habilita el audio después de un clic en la página: si la abrís y no la tocás, no suena. Las alertas siguen funcionando con la pestaña en segundo plano, pero no con el navegador cerrado ni con la compu suspendida.
