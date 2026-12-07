@@ -60,6 +60,18 @@ En la barra **Alertas**, debajo de los controles:
 - **Al cierre:** suena una campana de dos notas si la vela que acaba de cerrar quedó con ▲ o ▼ en el umbral o más. Se evalúa 1,5 s después del cierre, para que lleguen las últimas operaciones.
 - **Solo si el patrón da "Bien":** con esta casilla marcada, las dos alertas suenan únicamente cuando, además del umbral, la señal del patrón va a favor del color de la vela (compra en vela alcista o venta en vela bajista). Si el patrón da "Cuidado" o no da señal (forma D o vela sin cuerpo), no suena. En la alerta antes del cierre se mira cómo viene la vela en ese momento, así que puede terminar cerrando distinto.
 
+- **Avisar N s antes del cierre:** si la vela es más corta que N, se usa como máximo la duración de la vela menos 2 s (con velas de 15 s, hasta 13 s antes).
+- **🔊 / 🔇:** silencia los sonidos con un clic sin tocar la configuración. El aviso al celular y el registro siguen funcionando.
+
+### Registro de alertas
+
+Debajo del historial se anota cada vela que cumplió la condición de la alerta al cierre (umbral y, si está marcado, "Bien"), aunque el sonido esté apagado, y cada alerta antes del cierre que sonó. Cuando cierra la vela siguiente se completa cuánto se movió **a favor** y **en contra** de la señal (en USD, desde el cierre de la vela de la alerta) y dónde cerró. Arriba de la tabla hay un resumen de cuántas llegaron a +10 USD a favor y cuántas a 10 USD en contra. La página no sabe qué pasó primero dentro de la vela siguiente, y el resultado solo se completa si la página sigue abierta. Se guardan las últimas 200 en el navegador y se pueden bajar con **Exportar CSV**.
+
+### Ajuste al bróker y reloj
+
+- **Ajuste al bróker:** un valor en USD que se suma a todos los precios que muestra la página, para que coincidan con MT5. No cambia el cálculo. Podés escribirlo a mano o poner el precio que ves en MT5 en ese momento y tocar **Igualar**.
+- **Reloj:** la página compara la hora de las operaciones del exchange con la de la compu. Si tu reloj está corrido 0,5 s o más, lo corrige para la cuenta regresiva y las alertas, y lo muestra junto a "Cierra en".
+
 ### Notificación al celular (ntfy)
 
 La alerta al cierre también puede llegar al celular con [ntfy](https://ntfy.sh), gratis y sin cuenta:

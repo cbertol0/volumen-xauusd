@@ -50,6 +50,15 @@
   .mark{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap}
   .mark.hit{background:#3fbf6f;color:#0b1a10} .mark.ok{background:transparent;color:#7ee2a0;border:1px solid #2f6a43}
   .mark.empty{visibility:hidden}
+  #logTbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  #logTbl th{text-align:left;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  #logTbl td{padding:4px 6px;border-bottom:1px solid #222a37;white-space:nowrap}
+  #logTbl .pos{color:var(--up)} #logTbl .neg{color:var(--down)}
+  .logwrap{overflow-x:auto;max-height:320px;overflow-y:auto}
+  .logbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  .logbar button,#mute{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer}
+  #mute.on{background:#4a1a14;border-color:var(--down);color:#ffa595}
+  #off{width:70px;min-width:0;padding:3px 5px}
   .pct{font-size:19px;font-weight:700}
   .pat{font-size:11.5px;font-weight:650;border-radius:5px;padding:1px 6px;white-space:nowrap}
   .pat.buy{background:#123d22;color:#7ee2a0} .pat.sell{background:#4a1a14;color:#ffa595} .pat.none{background:#2a3140;color:var(--muted)}
@@ -113,8 +122,9 @@
 </header>
 <div class="alerts">
   <span class="atitle">Alertas</span>
-  <label class="chk"><input id="alPre" type="checkbox"> Antes del cierre: si faltando <input id="preSecs" type="number" min="3" max="120" value="10"> s ya marca el umbral</label>
-  <label class="chk"><input id="alClose" type="checkbox"> Al cierre: si la vela cerró con el umbral</label>
+  <button id="mute" type="button" title="Silencia los sonidos sin tocar la configuración. El aviso al celular y el registro siguen funcionando.">🔊 Sonido activo</button>
+  <label class="chk"><input id="alPre" type="checkbox"> Avisar <input id="preSecs" type="number" min="3" max="120" value="10"> s antes del cierre si llega al umbral</label>
+  <label class="chk"><input id="alClose" type="checkbox"> Avisar al cierre si la vela cerró con el umbral</label>
   <label class="chk" title="La alerta suena solo si la señal del patrón (compra/venta) va a favor del color de la vela. En la alerta antes del cierre se mira cómo viene la vela en curso."><input id="onlyBien" type="checkbox"> Solo si el patrón da "Bien" (a favor de la vela)</label>
   <label class="chk">Umbral <input id="thr" type="number" min="50" max="100" value="90"> % (▲ o ▼)</label>
   <label class="chk" title="Manda la alerta al cierre a tu celular con la app ntfy (gratis, sin cuenta). Suscribite en la app al mismo tema."><input id="push" type="checkbox"> 📱 Al celular (ntfy), tema <input id="topic" type="text" spellcheck="false" style="width:150px;min-width:0;padding:3px 5px"></label>
@@ -130,7 +140,8 @@
     <div class="card"><h2 id="prevTitle">Vela anterior (cerrada)</h2><div id="prev"></div></div>
     <div class="card"><h2 id="nowTitle">Vela en curso</h2><div id="now"></div></div>
     <div class="card"><h2>Precio</h2><div class="big num" id="price">—</div>
-      <div class="note">Cierra en <b class="num" id="left">—</b> · <span class="num" id="ticksInfo"></span></div>
+      <div class="note">Cierra en <b class="num" id="left">—</b> · <span class="num" id="ticksInfo"></span><span id="skew"></span></div>
+      <div class="note" title="Se suma a todos los precios que muestra la página (no cambia el cálculo). Ponés: precio en MT5 menos precio de acá. O escribí el precio de MT5 en el segundo casillero y tocá Igualar.">Ajuste al bróker: <input id="off" type="number" step="0.01" value="0"> USD · precio MT5 <input id="mt5" type="number" step="0.01" placeholder="ej. 4210.35" style="width:90px;min-width:0;padding:3px 5px"> <button id="eqMt5" type="button" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;cursor:pointer">Igualar</button></div>
       <div class="note" id="srcNote"></div></div>
   </section>
 
@@ -141,9 +152,22 @@
       <div class="note"><span class="mark hit">✓ alerta</span> cerró en "Bien" y con ▲/▼ en el umbral o más (la que habría sonado con el filtro) · <span class="mark ok">✓ Bien</span> cerró a favor de la vela pero sin llegar al umbral<span id="hitsInfo"></span></div></div>
   </section>
 
+  <section>
+    <div class="card"><h2>Registro de alertas</h2>
+      <div class="logwrap"><table id="logTbl"><thead><tr>
+        <th>Fecha</th><th>Vela</th><th>Aviso</th><th>Lectura</th><th>Cierre</th>
+        <th title="Lo más que se movió a favor de la señal durante la vela siguiente">Sig.: máx. a favor</th>
+        <th title="Lo más que se movió en contra de la señal durante la vela siguiente">máx. en contra</th>
+        <th title="Dónde cerró la vela siguiente respecto del cierre de la alerta, a favor (+) o en contra (−)">cierre</th>
+      </tr></thead><tbody id="logBody"></tbody></table></div>
+      <div class="logbar"><button id="logCsv" type="button">⬇ Exportar CSV</button><button id="logClear" type="button">Borrar registro</button><span class="note" id="logSum" style="margin:0"></span></div>
+      <div class="note">Se anotan todas las velas que cumplen la condición de la alerta al cierre (umbral y, si está marcado, "Bien"), aunque el sonido esté apagado, y las alertas antes del cierre que sonaron. Cuando cierra la vela siguiente se completa cuánto se movió a favor y en contra de la señal, en USD. La página no sabe qué pasó primero dentro de esa vela (si tocó antes el a favor o el en contra). Solo se completa si la página sigue abierta. Se guarda en este navegador (últimas 200).</div>
+    </div>
+  </section>
+
   <details>
     <summary>Cómo se calcula</summary>
-    <p>En cada vela se suma el volumen que cayó en cada precio. El precio con más volumen es el máximo volumen. El porcentaje indica en qué lugar del rango de la vela quedó ese precio, contando los niveles desde el máximo hacia abajo: si la vela es alcista se muestra ese valor con ⬈; si es bajista, 100 menos ese valor con ⬊; si da 50 o la vela no tiene cuerpo, ⬍.</p>
+    <p>En cada vela se suma el volumen que cayó en cada precio. El precio con más volumen es el máximo volumen; si dos precios empatan, se toma el más bajo (igual que en el cálculo original). El porcentaje indica en qué lugar del rango de la vela quedó ese precio, contando los niveles desde el máximo hacia abajo: si la vela es alcista se muestra ese valor con ⬈; si es bajista, 100 menos ese valor con ⬊; si da 50 o la vela no tiene cuerpo, ⬍.</p>
     <p>El color compara el máximo volumen con el último precio de la vela: verde si el máximo volumen está por debajo, rojo si está por encima.</p>
     <p><b>Patrón</b> (tabla de va-mod): la forma es <b>P</b> si el máximo volumen está en el tercio superior del rango, <b>b</b> si está en el tercio inferior y <b>D</b> si está en el medio. Si la vela cerró por encima del máximo volumen marca <b>compra</b>; por debajo, <b>venta</b>; la forma D no da señal. "Bien" quiere decir que la señal va a favor del color de la vela (continuación) y "Cuidado" que va en contra (posible giro). Es una regla visual, no una probabilidad.</p>
     <p><b>Deriv</b> da ticks de precio (uno por segundo, aprox.) sin volumen real: ahí el volumen es la cantidad de ticks, igual que en va-mod.ru. <b>Binance</b> y <b>OKX</b> dan operaciones reales de sus futuros perpetuos de oro, con tamaño: se puede medir por volumen negociado o por cantidad de operaciones. Esos contratos cotizan en USDT y 24 h, así que el precio difiere unos dólares del XAUUSD de tu broker y también hay datos el fin de semana.</p>
@@ -166,7 +190,7 @@
 
   var $ = function(id){ return document.getElementById(id); };
   var S = { source:"binance", symbol:"", bar:900, period:10, dec:-1, measure:"vol", countAll:false,
-            alPre:false, alClose:false, onlyBien:false, push:false, topic:"", thr:90, preSecs:10 };
+            alPre:false, alClose:false, onlyBien:false, push:false, topic:"", mute:false, off:0, thr:90, preSecs:10 };
   try { var sv = JSON.parse(localStorage.getItem("volxau") || "null"); if (sv) for (var k in S) if (k in sv) S[k] = sv[k]; } catch(e){}
   if (!SOURCES[S.source]) S.source = "binance";
   if (!S.symbol) S.symbol = SOURCES[S.source].symbol;
@@ -197,7 +221,23 @@
     return out;
   }
 
+  // Desfase del reloj de la compu respecto del exchange. Cada operación da (hora del exchange − hora local),
+  // que es el desfase menos la demora de red; las operaciones que llegan tarde (red, buffer) dan valores más bajos,
+  // así que se toma un percentil alto de las últimas 60 y se ignoran desfases menores a 0,5 s.
+  var skews = [], clockOff = 0;
+  function nowS(){ return Date.now() / 1000 + clockOff; }
+  function noteSkew(t){
+    var d = t - Date.now() / 1000;
+    if (Math.abs(d) > 300) return;
+    skews.push(d);
+    if (skews.length > 60) skews.shift();
+    if (skews.length >= 10){
+      var a = skews.slice().sort(function(x, y){ return x - y; }), v = a[Math.floor(a.length * 0.9)];
+      clockOff = Math.abs(v) >= 0.5 ? v : 0;
+    }
+  }
   function onLive(t, price, q){
+    noteSkew(t);
     var p = rnd(price), b = Math.floor(t / S.bar) * S.bar, c0 = candles[0];
     if (!c0 || b > c0.time){
       candles.unshift({ time:b, open:p, high:p, low:p, close:p, ticks:(isTicks() && !S.countAll) ? [] : [[p, q]], ref:p });
@@ -273,7 +313,7 @@
     later(start, wait);
   }
 
-  function targetStart(){ var now = Math.floor(Date.now() / 1000); return Math.floor(now / S.bar) * S.bar - S.period * S.bar; }
+  function targetStart(){ var now = Math.floor(nowS()); return Math.floor(now / S.bar) * S.bar - S.period * S.bar; }
 
   function finish(ticks, extraNote){
     ticks.sort(function(a, b){ return a.t - b.t; });
@@ -467,7 +507,11 @@
 
   /* ======================= dibujo ======================= */
   function hhmm(sec){ var d = new Date(sec * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-  function fmt(p){ return S.dec >= 0 ? Number(p).toFixed(S.dec) : String(p); }
+  function fmt(p){
+    p = Number(p);
+    if (S.off) p = Math.round((p + S.off) * 1000) / 1000;
+    return S.dec >= 0 ? p.toFixed(S.dec) : String(p);
+  }
   function vol(v){ return (Math.round(v * 1000) / 1000).toLocaleString("es-AR"); }
   function unit(){ return isTicks() ? "ticks" : (S.measure === "vol" ? "vol." : "oper."); }
   function arrow(dir){ return dir === "up" ? "⬈" : dir === "down" ? "⬊" : "⬍"; }
@@ -571,9 +615,9 @@
     o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
   }
   // Antes del cierre: tres pitidos agudos y cortos
-  function soundPre(){ [0, 0.18, 0.36].forEach(function(t){ tone(1320, t, 0.12, "square", 0.16); }); }
+  function soundPre(force){ if (S.mute && !force) return; [0, 0.18, 0.36].forEach(function(t){ tone(1320, t, 0.12, "square", 0.16); }); }
   // Al cierre: campana de dos notas, más grave y larga
-  function soundClose(){ tone(784, 0, 0.45, "triangle", 0.4); tone(523, 0.32, 0.8, "triangle", 0.4); }
+  function soundClose(force){ if (S.mute && !force) return; tone(784, 0, 0.45, "triangle", 0.4); tone(523, 0.32, 0.8, "triangle", 0.4); }
 
   // Notificación al celular vía ntfy.sh (POST simple con JSON, sin preflight)
   function tfName(){ return S.bar < 60 ? S.bar + "s" : S.bar < 3600 ? "M" + S.bar / 60 : "H" + S.bar / 3600; }
@@ -590,6 +634,65 @@
     for (var i = 0; i < 10; i++) t += c[Math.floor(Math.random() * c.length)];
     return t;
   }
+  /* ======================= registro de alertas ======================= */
+  var LOG = [];
+  try { LOG = JSON.parse(localStorage.getItem("volxau_log") || "[]") || []; } catch(e){ LOG = []; }
+  function logSave(){ try { localStorage.setItem("volxau_log", JSON.stringify(LOG)); } catch(e){} }
+  function logAdd(kind, c, st, pat){
+    LOG.unshift({ at:Math.round(nowS()), kind:kind, src:S.source, sym:S.symbol, bar:S.bar, tf:tfName(), candle:c.time,
+                  arrow:st.side, val:st.val, shape:pat.shape, side:pat.side, sig:pat.sideTxt, verdict:pat.verdict,
+                  entry:c.close, off:S.off, fav:null, adv:null, next:null });
+    if (LOG.length > 200) LOG.length = 200;
+    logSave(); renderLog();
+  }
+  // Cuando cierra una vela, completa el resultado de las alertas al cierre de la vela anterior
+  function logOutcome(closed){
+    var changed = false;
+    for (var i = 0; i < LOG.length; i++){
+      var e = LOG[i];
+      if (e.kind !== "cierre" || e.fav !== null || e.src !== S.source || e.sym !== S.symbol || e.bar !== S.bar) continue;
+      if (e.candle + e.bar !== closed.time) continue;
+      if (e.side === "buy"){ e.fav = closed.high - e.entry; e.adv = e.entry - closed.low; e.next = closed.close - e.entry; }
+      else if (e.side === "sell"){ e.fav = e.entry - closed.low; e.adv = closed.high - e.entry; e.next = e.entry - closed.close; }
+      else { e.fav = e.adv = e.next = NaN; }
+      changed = true;
+    }
+    if (changed){ logSave(); renderLog(); }
+  }
+  function usd(v){ return v === null ? "…" : isNaN(v) ? "—" : (v > 0 ? "+" : "") + v.toFixed(2); }
+  function dmy(t){ var d = new Date(t * 1000); return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + " " + hhmm(t); }
+  function renderLog(){
+    var b = $("logBody"); if (!b) return;
+    if (!LOG.length){ b.innerHTML = '<tr><td colspan="8" class="note">Todavía no hay alertas registradas.</td></tr>'; $("logSum").textContent = ""; return; }
+    var h = "", n = 0, good = 0, bad = 0;
+    for (var i = 0; i < LOG.length; i++){
+      var e = LOG[i];
+      h += '<tr><td class="num">' + dmy(e.at) + '</td><td class="num">' + e.tf + ' ' + hhmm(e.candle) + (e.bar < 60 ? ":" + String(new Date(e.candle * 1000).getSeconds()).padStart(2, "0") : "") + '</td>' +
+           '<td>' + (e.kind === "cierre" ? "Al cierre" : "Antes") + '</td>' +
+           '<td>' + e.arrow + ' ' + e.val + ' % · ' + e.shape + ' ' + e.sig + (e.verdict ? ' (' + e.verdict + ')' : '') + '</td>' +
+           '<td class="num">' + (Math.round((e.entry + (e.off || 0)) * 100) / 100) + '</td>';
+      if (e.kind === "cierre"){
+        h += '<td class="num pos">' + usd(e.fav) + '</td><td class="num neg">' + usd(e.adv === null || isNaN(e.adv) ? e.adv : -e.adv) + '</td>' +
+             '<td class="num ' + (e.next > 0 ? "pos" : e.next < 0 ? "neg" : "") + '">' + usd(e.next) + '</td></tr>';
+        if (e.fav !== null && !isNaN(e.fav)){ n++; if (e.fav >= 10) good++; if (e.adv >= 10) bad++; }
+      } else h += '<td colspan="3" class="note">—</td></tr>';
+    }
+    b.innerHTML = h;
+    $("logSum").textContent = n ? "De " + n + " alertas al cierre con resultado: en " + good + " la vela siguiente llegó a +10 USD a favor; en " + bad + " llegó a 10 USD en contra." : "";
+  }
+  function logCsv(){
+    var rows = [["fecha","fuente","simbolo","temporalidad","vela","aviso","flecha","porcentaje","forma","senal","veredicto","cierre","ajuste_broker","sig_max_a_favor","sig_max_en_contra","sig_cierre"]];
+    LOG.slice().reverse().forEach(function(e){
+      rows.push([new Date(e.at * 1000).toISOString(), e.src, e.sym, e.tf, new Date(e.candle * 1000).toISOString(), e.kind, e.arrow, e.val, e.shape, e.sig, e.verdict,
+                 e.entry, e.off || 0, e.fav === null || isNaN(e.fav) ? "" : e.fav.toFixed(2), e.adv === null || isNaN(e.adv) ? "" : e.adv.toFixed(2),
+                 e.next === null || isNaN(e.next) ? "" : e.next.toFixed(2)]);
+    });
+    var csv = rows.map(function(r){ return r.map(function(v){ v = String(v === undefined ? "" : v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type:"text/csv;charset=utf-8" }));
+    a.download = "alertas-volumen-xauusd.csv"; document.body.appendChild(a); a.click(); a.remove();
+  }
+
   function strength(a){
     if (!a) return null;
     return a.up >= a.down ? { side:"▲", val:a.up } : { side:"▼", val:a.down };
@@ -602,22 +705,24 @@
     clearTimeout(msgTimer);
     msgTimer = setTimeout(function(){ m.className = ""; document.title = "Volumen XAUUSD"; }, 12000);
   }
+  function preWin(){ return Math.max(1, Math.min(S.preSecs, S.bar - 2)); }   // nunca más larga que la vela
   function resetAlerts(){
-    var now = Date.now() / 1000;
+    var now = nowS();
     lastClosed = 0; lastPre = 0;
     for (var i = 0; i < candles.length; i++) if (candles[i].time + S.bar <= now){ lastClosed = candles[i].time; break; }
-    if (candles[0] && candles[0].time + S.bar - now <= S.preSecs) lastPre = candles[0].time;   // ya estamos dentro de la ventana
+    if (candles[0] && candles[0].time + S.bar - now <= preWin()) lastPre = candles[0].time;   // ya estamos dentro de la ventana
   }
   function checkAlerts(){
     if (loading || !candles.length) return;
-    var now = Date.now() / 1000, c0 = candles[0], st;
+    var now = nowS(), c0 = candles[0], st;
     // 1) Antes del cierre: dentro de los últimos N segundos de la vela en curso (una vez por vela)
     var left = c0.time + S.bar - now;
-    if (S.alPre && left > 0 && left <= S.preSecs && lastPre !== c0.time){
+    if (S.alPre && left > 0 && left <= preWin() && lastPre !== c0.time){
       st = strength(analyze(c0));
       var ap = st && analyze(c0).pat;
       if (st && st.val >= S.thr && (!S.onlyBien || ap.verdict === "Bien")){
         lastPre = c0.time; soundPre();
+        logAdd("antes", c0, st, ap);
         showAlert("pre", "Faltan " + Math.ceil(left) + " s · vela " + hhmm(c0.time) + " marca " + st.side + " " + st.val + " % · patrón " + ap.shape + " " + ap.sideTxt + (ap.verdict ? " (" + ap.verdict + " por ahora)" : ""));
       }
     }
@@ -626,10 +731,12 @@
     for (var i = 0; i < candles.length; i++) if (candles[i].time + S.bar + 1.5 <= now){ closed = candles[i]; break; }
     if (closed && closed.time > lastClosed){
       lastClosed = closed.time;
+      logOutcome(closed);
       st = strength(analyze(closed));
       var cp = st && analyze(closed).pat;
       if (st && st.val >= S.thr && (!S.onlyBien || cp.verdict === "Bien")){
         var txt = "Cerró la vela " + hhmm(closed.time) + " con " + st.side + " " + st.val + " % · patrón " + cp.shape + " " + cp.sideTxt + (cp.verdict ? " (" + cp.verdict + ")" : "");
+        logAdd("cierre", closed, st, cp);
         if (S.alClose){ soundClose(); showAlert("close", txt); }
         if (S.push) sendPush(S.symbol + " " + tfName() + " · " + st.side + " " + st.val + " %" + (cp.verdict === "Bien" ? " ✓" : ""),
                              txt + " · cierre " + fmt(closed.close));
@@ -640,11 +747,13 @@
   function tickClock(){
     if (lastQuote !== null) $("price").textContent = fmt(rnd(lastQuote));
     if (candles.length && !loading){
-      var left = candles[0].time + S.bar - Math.floor(Date.now() / 1000);
+      var left = candles[0].time + S.bar - Math.floor(nowS());
       if (left < 0) left = 0;
       var m = Math.floor(left / 60), s = left % 60;
       $("left").textContent = (m ? m + " min " : "") + String(s).padStart(2, "0") + " s";
     }
+    var sk = Math.abs(clockOff) >= 1 ? " · tu reloj está " + Math.abs(clockOff).toFixed(1).replace(".", ",") + " s " + (clockOff > 0 ? "atrasado" : "adelantado") + " (ya corregido)" : "";
+    if ($("skew").textContent !== sk) $("skew").textContent = sk;
   }
   setInterval(function(){ if (dirty) render(); tickClock(); checkAlerts(); }, 250);
   window.addEventListener("resize", function(){ dirty = true; });
@@ -657,6 +766,7 @@
     $("alPre").checked = !!S.alPre; $("alClose").checked = !!S.alClose;
     $("onlyBien").checked = !!S.onlyBien;
     $("push").checked = !!S.push; $("topic").value = S.topic;
+    $("off").value = S.off || 0; syncMute();
     $("thr").value = S.thr; $("preSecs").value = S.preSecs;
     $("measureBox").classList.toggle("hide", isTicks());
     $("countAllBox").classList.toggle("hide", !isTicks());
@@ -672,6 +782,7 @@
     S.alPre = $("alPre").checked; S.alClose = $("alClose").checked;
     S.onlyBien = $("onlyBien").checked;
     S.push = $("push").checked;
+    S.off = Math.round((parseFloat(String($("off").value).replace(",", ".")) || 0) * 100) / 100;
     S.topic = $("topic").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
     if (S.push && !S.topic) S.topic = randomTopic();
     $("topic").value = S.topic;
@@ -690,14 +801,30 @@
   ["alPre", "alClose", "onlyBien", "push", "topic", "thr", "preSecs"].forEach(function(id){
     $(id).addEventListener("change", function(){ audio(); readControls(); save(); dirty = true; });
   });
+  function syncMute(){ var b = $("mute"); b.className = S.mute ? "on" : ""; b.textContent = S.mute ? "🔇 Silenciado" : "🔊 Sonido activo"; }
+  $("mute").addEventListener("click", function(){ S.mute = !S.mute; syncMute(); save(); });
+  $("off").addEventListener("change", function(){ readControls(); save(); dirty = true; });
+  $("eqMt5").addEventListener("click", function(){
+    var m = parseFloat(String($("mt5").value).replace(",", "."));
+    if (isNaN(m) || lastQuote === null) return;
+    S.off = Math.round((m - rnd(lastQuote)) * 100) / 100; $("off").value = S.off; $("mt5").value = "";
+    save(); dirty = true; tickClock();
+  });
+  $("logCsv").addEventListener("click", logCsv);
+  $("logClear").addEventListener("click", function(){
+    if ($("logClear").dataset.sure !== "1"){ $("logClear").dataset.sure = "1"; $("logClear").textContent = "¿Seguro? Tocá de nuevo";
+      setTimeout(function(){ $("logClear").dataset.sure = ""; $("logClear").textContent = "Borrar registro"; }, 4000); return; }
+    LOG = []; logSave(); renderLog(); $("logClear").dataset.sure = ""; $("logClear").textContent = "Borrar registro";
+  });
+  renderLog();
   $("testPush").addEventListener("click", function(){
     readControls(); save();
     if (!S.topic){ S.topic = randomTopic(); $("topic").value = S.topic; save(); }
     sendPush("Prueba · Volumen XAUUSD", "Si ves esto, las alertas al cierre van a llegar a este celular (tema " + S.topic + ").");
     showAlert("close", "Prueba enviada al tema " + S.topic);
   });
-  $("testPre").addEventListener("click", function(){ soundPre(); });
-  $("testClose").addEventListener("click", function(){ soundClose(); });
+  $("testPre").addEventListener("click", function(){ soundPre(true); });
+  $("testClose").addEventListener("click", function(){ soundClose(true); });
   // El navegador solo habilita el sonido después de un clic en la página
   document.addEventListener("pointerdown", function(){ audio(); }, { once:true });
 
