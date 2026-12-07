@@ -645,7 +645,7 @@
     if (!S.topic) return;
     try {
       fetch("https://ntfy.sh/", { method:"POST",
-        body: JSON.stringify({ topic:S.topic, title:title, message:msg, priority:4, tags:["bell"], click:location.href }) })
+        body: JSON.stringify({ topic:S.topic, title:title, message:msg, priority:5, tags:["bell"], click:location.href }) })
         .catch(function(){ showAlert("pre", "No se pudo mandar la notificación al celular"); });
     } catch(e){}
   }

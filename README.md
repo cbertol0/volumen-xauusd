@@ -91,6 +91,7 @@ La alerta al cierre también puede llegar al celular con [ntfy](https://ntfy.sh)
 2. En la página, marcá **📱 Al celular (ntfy)**: se genera un tema al azar (por ejemplo `volxau-k3m9q2x7ab`). Podés poner otro, pero conviene que sea difícil de adivinar, porque cualquiera que sepa el nombre puede leer esos avisos.
 3. En la app, tocá **+** y suscribite a ese mismo tema.
 4. Probá con **▶ Probar celular**.
+5. Los avisos salen con prioridad máxima (5). En Android, para que suene hasta que lo veas: en la app, entrá al tema → ⋮ → Configuración, activá **Seguir alertando en prioridad máxima** (Keep alerting for highest priority) y, en las notificaciones del tema, elegí un sonido propio.
 
 Usa las mismas condiciones que la alerta al cierre (umbral y, si está marcado, "Bien"), aunque el sonido esté apagado. La página tiene que estar abierta en la compu: es la que detecta el cierre y manda el aviso.
 
