@@ -72,6 +72,17 @@ Debajo del historial se anota cada vela que cumplió la condición de la alerta 
 - **Ajuste al bróker:** un valor en USD que se suma a todos los precios que muestra la página, para que coincidan con MT5. No cambia el cálculo. Podés escribirlo a mano o poner el precio que ves en MT5 en ese momento y tocar **Igualar**.
 - **Reloj:** la página compara la hora de las operaciones del exchange con la de la compu. Si tu reloj está corrido 0,5 s o más, lo corrige para la cuenta regresiva y las alertas, y lo muestra junto a "Cierra en".
 
+- **Solo si la flecha y la señal coinciden:** suena solo si ▲ va con COMPRA o ▼ con VENTA.
+- **Solo de 4 a 13 h (Londres/NY):** suena solo con velas que empiezan entre las 7 y las 16 UTC.
+
+### Qué dice la prueba de filtros (60 días, Binance M15)
+
+[`backtest/filtros.py`](backtest/filtros.py) simula entrar en la apertura de la vela siguiente y cerrar en +10 o −10 (lo que toque primero, segundo a segundo), con 0,40 USD de costo. Prueba cada señal con los filtros que propuso la auditoría: delta, CLV, volumen relativo, rango contra ATR, POC marcado, flecha = señal y horario. Los datos se parten en dos: con los primeros 40 días se elige y con los últimos 20 se confirma. Resultados en [`backtest/resultados/filtros.md`](backtest/resultados/filtros.md).
+
+- Sin filtros, ninguna señal le gana al azar: todas quedan cerca de −0,40 USD por operación, que es el costo.
+- Delta, CLV, volumen relativo, ATR y POC marcado **no mejoran de forma pareja** en las dos mitades. Por eso se muestran en el registro, pero no se usan como filtro.
+- El único filtro que mejoró en las dos mitades y en casi todas las señales fue el **horario de Londres/Nueva York**. Con flecha ≥90 % + "Bien" + horario dio +0,16 USD por operación en la mitad de elección y +1,44 en la de confirmación, con +10/−10. Con +20/−10 dio +0,60 y +0,98. Son pocos casos (45 en la confirmación) y está apenas por encima de cubrir costos: es lo más prometedor, no algo probado.
+
 ### Notificación al celular (ntfy)
 
 La alerta al cierre también puede llegar al celular con [ntfy](https://ntfy.sh), gratis y sin cuenta:

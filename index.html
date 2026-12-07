@@ -126,6 +126,8 @@
   <label class="chk"><input id="alPre" type="checkbox"> Avisar <input id="preSecs" type="number" min="3" max="120" value="10"> s antes del cierre si llega al umbral</label>
   <label class="chk"><input id="alClose" type="checkbox"> Avisar al cierre si la vela cerró con el umbral</label>
   <label class="chk" title="La alerta suena solo si la señal del patrón (compra/venta) va a favor del color de la vela. En la alerta antes del cierre se mira cómo viene la vela en curso."><input id="onlyBien" type="checkbox"> Solo si el patrón da "Bien" (a favor de la vela)</label>
+  <label class="chk" title="Solo velas que empiezan entre las 7 y las 16 UTC (4 a 13 h de Argentina), cuando operan Londres y Nueva York. En la prueba de 60 días fue el único filtro que mejoró en las dos mitades de los datos."><input id="session" type="checkbox"> Solo de 4 a 13 h (Londres/NY)</label>
+  <label class="chk" title="La alerta suena solo si la flecha grande y la señal del patrón apuntan al mismo lado (▲ con COMPRA, ▼ con VENTA)."><input id="agree" type="checkbox"> Solo si la flecha y la señal coinciden</label>
   <label class="chk">Umbral <input id="thr" type="number" min="50" max="100" value="90"> % (▲ o ▼)</label>
   <label class="chk" title="Manda la alerta al cierre a tu celular con la app ntfy (gratis, sin cuenta). Suscribite en la app al mismo tema."><input id="push" type="checkbox"> 📱 Al celular (ntfy), tema <input id="topic" type="text" spellcheck="false" style="width:150px;min-width:0;padding:3px 5px"></label>
   <button id="testPush" type="button">▶ Probar celular</button>
@@ -149,19 +151,23 @@
     <div class="card"><h2>Perfil del período</h2><canvas id="gprof"></canvas>
       <div class="note">Máx. volumen: <b class="num" id="gpoc">—</b></div></div>
     <div class="card"><h2>Por vela (la más nueva a la derecha)</h2><div id="cols"></div>
-      <div class="note"><span class="mark hit">✓ alerta</span> cerró en "Bien" y con ▲/▼ en el umbral o más (la que habría sonado con el filtro) · <span class="mark ok">✓ Bien</span> cerró a favor de la vela pero sin llegar al umbral<span id="hitsInfo"></span></div></div>
+      <div class="note"><span class="mark hit">✓ alerta</span> cerró en "Bien" y cumple la alerta (umbral y filtros marcados) · <span class="mark ok">✓ Bien</span> cerró a favor de la vela pero no cumple el umbral o algún filtro<span id="hitsInfo"></span></div></div>
   </section>
 
   <section>
     <div class="card"><h2>Registro de alertas</h2>
       <div class="logwrap"><table id="logTbl"><thead><tr>
-        <th>Fecha</th><th>Vela</th><th>Aviso</th><th>Lectura</th><th>Cierre</th>
+        <th>Fecha</th><th>Vela</th><th>Aviso</th><th>Lectura</th><th>Operación</th><th>Cierre</th>
+        <th title="Compras agresivas menos ventas agresivas, sobre el volumen de la vela (-1 a 1). Verde si va a favor de la operación.">Delta</th>
+        <th title="Dónde cerró la vela dentro de su rango: 0 = en el mínimo, 1 = en el máximo">CLV</th>
+        <th title="Volumen de la vela sobre el promedio de las 20 anteriores">Vol. rel.</th>
+        <th title="Desde la apertura de la vela siguiente: qué tocó primero, el objetivo o el stop (hasta 4 horas)">Primero</th>
         <th title="Lo más que se movió a favor de la señal durante la vela siguiente">Sig.: máx. a favor</th>
         <th title="Lo más que se movió en contra de la señal durante la vela siguiente">máx. en contra</th>
         <th title="Dónde cerró la vela siguiente respecto del cierre de la alerta, a favor (+) o en contra (−)">cierre</th>
       </tr></thead><tbody id="logBody"></tbody></table></div>
-      <div class="logbar"><button id="logCsv" type="button">⬇ Exportar CSV</button><button id="logClear" type="button">Borrar registro</button><span class="note" id="logSum" style="margin:0"></span></div>
-      <div class="note">Se anotan todas las velas que cumplen la condición de la alerta al cierre (umbral y, si está marcado, "Bien"), aunque el sonido esté apagado, y las alertas antes del cierre que sonaron. Cuando cierra la vela siguiente se completa cuánto se movió a favor y en contra de la señal, en USD. La página no sabe qué pasó primero dentro de esa vela (si tocó antes el a favor o el en contra). Solo se completa si la página sigue abierta. Se guarda en este navegador (últimas 200).</div>
+      <div class="logbar"><label class="chk" style="padding:0">Objetivo y stop ± <input id="tgt" type="number" min="1" max="100" step="1" value="10" style="width:52px;min-width:0;padding:3px 5px"> USD</label><button id="logCsv" type="button">⬇ Exportar CSV</button><button id="logClear" type="button">Borrar registro</button><span class="note" id="logSum" style="margin:0"></span></div>
+      <div class="note">Se anotan todas las velas que cumplen la condición de la alerta al cierre (umbral y los filtros marcados), aunque el sonido esté apagado, y las alertas antes del cierre que sonaron. <b>Operación</b>: con "Bien" o "flecha y señal coinciden" marcados es la dirección del patrón; si no, la de la flecha grande. <b>Primero</b>: desde la apertura de la vela siguiente, operación por operación, qué tocó primero, +objetivo o −stop (hasta 4 h). Las columnas "Sig." son lo que se movió durante la vela siguiente. Solo se completa si la página sigue abierta. Se guarda en este navegador (últimas 200).</div>
     </div>
   </section>
 
@@ -190,7 +196,7 @@
 
   var $ = function(id){ return document.getElementById(id); };
   var S = { source:"binance", symbol:"", bar:900, period:10, dec:-1, measure:"vol", countAll:false,
-            alPre:false, alClose:false, onlyBien:false, push:false, topic:"", mute:false, off:0, thr:90, preSecs:10 };
+            alPre:false, alClose:false, onlyBien:false, push:false, topic:"", mute:false, off:0, agree:false, session:false, tgt:10, thr:90, preSecs:10 };
   try { var sv = JSON.parse(localStorage.getItem("volxau") || "null"); if (sv) for (var k in S) if (k in sv) S[k] = sv[k]; } catch(e){}
   if (!SOURCES[S.source]) S.source = "binance";
   if (!S.symbol) S.symbol = SOURCES[S.source].symbol;
@@ -214,7 +220,7 @@
       var p = rnd(ticks[i].p), b = Math.floor(ticks[i].t / S.bar) * S.bar;
       if (!cur || cur.time !== b){ cur = { time:b, open:p, high:p, low:p, close:p, ticks:[], ref:p }; out.push(cur); }
       else { if (p > cur.high) cur.high = p; if (p < cur.low) cur.low = p; cur.close = p; cur.ref = p; }
-      cur.ticks.push([p, ticks[i].q]);
+      cur.ticks.push([p, ticks[i].q, ticks[i].s || 0]);
     }
     out.reverse();                          // la más nueva primero
     if (out.length > S.period + 5) out.length = S.period + 5;
@@ -236,15 +242,16 @@
       clockOff = Math.abs(v) >= 0.5 ? v : 0;
     }
   }
-  function onLive(t, price, q){
+  function onLive(t, price, q, side){
     noteSkew(t);
+    trackLive(t, price);
     var p = rnd(price), b = Math.floor(t / S.bar) * S.bar, c0 = candles[0];
     if (!c0 || b > c0.time){
-      candles.unshift({ time:b, open:p, high:p, low:p, close:p, ticks:(isTicks() && !S.countAll) ? [] : [[p, q]], ref:p });
+      candles.unshift({ time:b, open:p, high:p, low:p, close:p, ticks:(isTicks() && !S.countAll) ? [] : [[p, q, side || 0]], ref:p });
       if (candles.length > S.period + 5) candles.length = S.period + 5;
     } else if (b === c0.time){
       if (p > c0.high) c0.high = p; if (p < c0.low) c0.low = p;
-      if (!isTicks() || S.countAll || c0.close !== p){ c0.close = p; c0.ref = p; c0.ticks.push([p, q]); }
+      if (!isTicks() || S.countAll || c0.close !== p){ c0.close = p; c0.ref = p; c0.ticks.push([p, q, side || 0]); }
     }
     dirty = true;
     checkAlerts();
@@ -407,7 +414,7 @@
         lastQuote = tr.p;
         if (loading){ buffer.push(tr); continue; }
         if (lastId !== null && cfg.cmpId(tr.id, lastId) <= 0) continue;
-        lastId = tr.id; onLive(tr.t, tr.p, tr.q);
+        lastId = tr.id; onLive(tr.t, tr.p, tr.q, tr.s);
       }
     };
     setStatus("Cargando historial…", "load");
@@ -418,7 +425,7 @@
       buffer.forEach(function(tr){ byId.set(String(tr.id), tr); });
       var all = Array.from(byId.values()).sort(function(a, b){ return cfg.cmpId(a.id, b.id); });
       buffer = [];
-      if (finish(all)) lastId = all[all.length - 1].id;
+      if (finish(all, hist.note)) lastId = all[all.length - 1].id;
       if (!opened) setStatus("Historial cargado; esperando conexión en vivo…", "load");
     }).catch(function(err){
       if (g !== gen) return;
@@ -436,24 +443,27 @@
       name:"Binance",
       wsUrl:"wss://fstream.binance.com/market/ws/" + sym.toLowerCase() + "@aggTrade",
       cmpId:cmpNum,
-      parseLive:function(d){ return d.e === "aggTrade" ? [{ id:d.a, t:d.T / 1000, p:+d.p, q:+d.q }] : []; },
+      parseLive:function(d){ return d.e === "aggTrade" ? [{ id:d.a, t:d.T / 1000, p:+d.p, q:+d.q, s:d.m ? -1 : 1 }] : []; },
       loadHistory:async function(g, tStart){
         var base = "https://fapi.binance.com/fapi/v1/aggTrades?symbol=" + sym, out = [];
-        var endMs = Date.now(), from = null, s = tStart * 1000;
-        while (from === null && s < endMs){                     // primer id dentro del período
-          var first = await getJSON(base + "&startTime=" + s + "&endTime=" + Math.min(s + 3600000 - 1, endMs) + "&limit=1", g);
-          if (first.length) from = first[0].a; else s += 3600000;
-        }
-        if (from === null) return out;
-        for (var calls = 0; calls < 400; calls++){
+        // Se carga desde el presente hacia atrás: si se llega al tope de operaciones, lo que falta es
+        // lo más viejo (y se descarta la vela incompleta), nunca un hueco en el medio.
+        var latest = await getJSON(base + "&limit=1", g);
+        if (!latest.length) return out;
+        var from = latest[0].a + 1, pages = [];
+        for (var calls = 0; calls < 400 && from > 0; calls++){
+          from = Math.max(0, from - 1000);
           var page = await getJSON(base + "&fromId=" + from + "&limit=1000", g);
-          for (var i = 0; i < page.length; i++) out.push({ id:page[i].a, t:page[i].T / 1000, p:+page[i].p, q:+page[i].q });
-          if (out.length) setStatus("Cargando historial… " + pctDone(out[out.length - 1].t, tStart) + "% (" + out.length + " operaciones)", "load");
-          if (page.length < 1000 || page[page.length - 1].T >= endMs || out.length >= MAX_TICKS) break;
-          from = page[page.length - 1].a + 1;
+          if (!page.length) break;
+          pages.push(page); out.length += page.length;          // solo para contar
+          setStatus("Cargando historial… " + Math.min(100, Math.round((Date.now() / 1000 - page[0].T / 1000) / Math.max(1, Date.now() / 1000 - tStart) * 100)) + "% (" + out.length + " operaciones)", "load");
+          if (page[0].T / 1000 <= tStart || out.length >= MAX_TICKS) break;
           await sleep(60);
         }
-        return out;
+        out = [];
+        for (var k = pages.length - 1; k >= 0; k--)
+          for (var i = 0; i < pages[k].length; i++){ var x = pages[k][i]; out.push({ id:x.a, t:x.T / 1000, p:+x.p, q:+x.q, s:x.m ? -1 : 1 }); }
+        return trimHistory(out, tStart);
       }
     });
   }
@@ -469,7 +479,7 @@
       parseLive:function(d){
         if (d.event === "error"){ fail("OKX respondió: " + d.msg); return []; }
         if (!d.data || !d.arg || d.arg.channel !== "trades") return [];
-        return d.data.map(function(x){ return { id:x.tradeId, t:+x.ts / 1000, p:+x.px, q:+x.sz }; });
+        return d.data.map(function(x){ return { id:x.tradeId, t:+x.ts / 1000, p:+x.px, q:+x.sz, s:x.side === "sell" ? -1 : 1 }; });
       },
       loadHistory:async function(g, tStart){
         var base = "https://www.okx.com/api/v5/market/history-trades?instId=" + inst + "&limit=100&type=1", out = [], after = "";
@@ -478,7 +488,7 @@
           var j = await getJSON(base + (after ? "&after=" + after : ""), g);
           if (j.code !== "0") throw new Error(j.msg || ("código " + j.code));
           var page = j.data || [];
-          for (var i = 0; i < page.length; i++) out.push({ id:page[i].tradeId, t:+page[i].ts / 1000, p:+page[i].px, q:+page[i].sz });
+          for (var i = 0; i < page.length; i++) out.push({ id:page[i].tradeId, t:+page[i].ts / 1000, p:+page[i].px, q:+page[i].sz, s:page[i].side === "sell" ? -1 : 1 });
           if (!page.length) break;
           var oldest = +page[page.length - 1].ts / 1000;
           setStatus("Cargando historial… " + Math.min(100, Math.round((nowS - oldest) / Math.max(1, nowS - tStart) * 100)) + "% (" + out.length + " operaciones)", "load");
@@ -486,11 +496,21 @@
           after = page[page.length - 1].tradeId;
           await sleep(110);                                    // límite de OKX: 20 pedidos cada 2 s
         }
-        return out.filter(function(tr){ return tr.t >= tStart; });
+        return trimHistory(out, tStart);
       }
     });
   }
 
+  // Deja solo lo que está dentro del período. Si no se llegó al inicio (tope de operaciones), descarta
+  // la vela más vieja, que quedó incompleta, y lo avisa en el estado.
+  function trimHistory(out, tStart){
+    out.sort(function(a, b){ return a.t - b.t; });
+    var cut = out.length && out[0].t > tStart, from = tStart;
+    if (cut) from = (Math.floor(out[0].t / S.bar) + 1) * S.bar;
+    var res = out.filter(function(tr){ return tr.t >= from; });
+    if (cut) res.note = " · historial recortado: se ven velas desde " + hhmm(from);
+    return res;
+  }
   function pctDone(t, tStart){ var now = Date.now() / 1000; return Math.min(100, Math.round((t - tStart) / Math.max(1, now - tStart) * 100)); }
 
   function start(){
@@ -522,9 +542,9 @@
     var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     var x = cv.getContext("2d"); x.scale(dpr, dpr); x.clearRect(0, 0, w, h);
-    var rh = h / lv.length;
+    var rh = h / lv.length, gold = css("--gold");
     for (var i = 0; i < lv.length; i++){
-      x.fillStyle = lv[i][0] === poc ? css("--gold") : lv[i][0] > ref ? "#1f7a40" : "#a8392b";
+      x.fillStyle = lv[i][0] === poc ? gold : lv[i][0] < ref ? "#1f7a40" : "#a8392b";
       x.fillRect(0, i * rh, Math.max(1, w * lv[i][1] / max), Math.max(1, rh - (rh > 3 ? 1 : 0)));
     }
   }
@@ -570,7 +590,7 @@
       // Marca de velas cerradas a favor: "Bien" (señal a favor del color) y, si además llegó al umbral, la que habría alertado
       var mk = "empty", st = strength(a);
       if (i > 0 && a && a.pat.verdict === "Bien"){
-        if (st && st.val >= S.thr){ mk = "hit"; hits++; } else { mk = "ok"; oks++; }
+        if (passes(c, st, a.pat)){ mk = "hit"; hits++; } else { mk = "ok"; oks++; }
       }
       el.className = "col" + (i === 0 ? " now" : "") + (mk === "hit" ? " hit" : "");
       var barColor = c.close < c.open ? css("--down") : c.close > c.open ? css("--up") : css("--flat");
@@ -588,7 +608,7 @@
       if (a) drawProfile(el.querySelector("canvas"), a.levels, a.max, c.ref, a.poc);
     }
     cols.scrollLeft = cols.scrollWidth;
-    $("hitsInfo").textContent = " — en pantalla: " + hits + " con alerta, " + oks + " Bien sin umbral, de " + (n - 1) + " velas cerradas.";
+    $("hitsInfo").textContent = " — en pantalla: " + hits + " con alerta, " + oks + " Bien sin alerta, de " + (n - 1) + " velas cerradas.";
 
     var glv = levelsOf(all), gmax = 0, gpoc = null;
     for (i = 0; i < glv.length; i++) if (glv[i][1] > gmax){ gmax = glv[i][1]; gpoc = glv[i][0]; }
@@ -635,61 +655,139 @@
     return t;
   }
   /* ======================= registro de alertas ======================= */
-  var LOG = [];
+  var LOG = [], TRACK = [];
   try { LOG = JSON.parse(localStorage.getItem("volxau_log") || "[]") || []; } catch(e){ LOG = []; }
   function logSave(){ try { localStorage.setItem("volxau_log", JSON.stringify(LOG)); } catch(e){} }
-  function logAdd(kind, c, st, pat){
-    LOG.unshift({ at:Math.round(nowS()), kind:kind, src:S.source, sym:S.symbol, bar:S.bar, tf:tfName(), candle:c.time,
-                  arrow:st.side, val:st.val, shape:pat.shape, side:pat.side, sig:pat.sideTxt, verdict:pat.verdict,
-                  entry:c.close, off:S.off, fav:null, adv:null, next:null });
+  // Horario de Londres + Nueva York: velas que empiezan entre las 7 y las 16 UTC (4 a 13 h de Argentina)
+  function inSession(c){ var h = new Date(c.time * 1000).getUTCHours(); return h >= 7 && h < 16; }
+  // Condición completa de la alerta: umbral + filtros marcados
+  function passes(c, st, pat){
+    return !!(st && pat && st.val >= S.thr && (!S.onlyBien || pat.verdict === "Bien") && (!S.agree || agrees(st, pat)) && (!S.session || inSession(c)));
+  }
+  function agrees(st, pat){ return (st.side === "▲" && pat.side === "buy") || (st.side === "▼" && pat.side === "sell"); }
+  // Datos extra de la vela: delta (compras − ventas agresivas, -1 a 1), CLV (dónde cerró dentro del rango, 0 a 1),
+  // volumen relativo (volumen / promedio de las 20 velas anteriores)
+  function rawVol(c){ var v = 0; for (var i = 0; i < c.ticks.length; i++) v += c.ticks[i][1]; return v; }
+  function deltaOf(c){
+    if (isTicks()) return null;
+    var v = 0, d = 0;
+    for (var i = 0; i < c.ticks.length; i++){ v += c.ticks[i][1]; d += c.ticks[i][1] * (c.ticks[i][2] || 0); }
+    return v ? Math.round(d / v * 1000) / 1000 : null;
+  }
+  function clvOf(c){ var r = c.high - c.low; return r > 0 ? Math.round((c.close - c.low) / r * 100) / 100 : 0.5; }
+  function rvolOf(idx){
+    var c = candles[idx], s = 0, n = 0;
+    for (var i = idx + 1; i < candles.length && n < 20; i++){ s += rawVol(candles[i]); n++; }
+    return n >= 5 && s ? Math.round(rawVol(c) / (s / n) * 100) / 100 : null;
+  }
+  // Dirección de la operación: con "Bien" o "flecha = señal", la del patrón; si no, la de la flecha grande
+  function tradeDir(st, pat){
+    if ((S.onlyBien || S.agree) && pat.side !== "none") return pat.side === "buy" ? 1 : -1;
+    return st.side === "▲" ? 1 : -1;
+  }
+  function logAdd(kind, c, st, pat, a, idx){
+    var e = { at:Math.round(nowS()), kind:kind, src:S.source, sym:S.symbol, bar:S.bar, tf:tfName(), candle:c.time,
+              arrow:st.side, val:st.val, shape:pat.shape, side:pat.side, sig:pat.sideTxt, verdict:pat.verdict,
+              dir:tradeDir(st, pat), entry:c.close, off:S.off, delta:deltaOf(c), clv:clvOf(c), rvol:rvolOf(idx),
+              tgt:S.tgt, ep:null, res:null, resMin:null, fav:null, adv:null, next:null };
+    if (kind === "cierre"){
+      var n0 = candles[0];
+      if (n0 && n0.time === c.time + S.bar) e.ep = n0.open;   // entrada: apertura de la vela siguiente
+      TRACK.push(e);
+    }
+    LOG.unshift(e);
     if (LOG.length > 200) LOG.length = 200;
     logSave(); renderLog();
   }
-  // Cuando cierra una vela, completa el resultado de las alertas al cierre de la vela anterior
+  // Con cada operación en vivo: ¿tocó primero +objetivo o −objetivo desde la entrada? (hasta 4 h)
+  function trackLive(t, price){
+    if (!TRACK.length) return;
+    var changed = false;
+    for (var i = TRACK.length - 1; i >= 0; i--){
+      var e = TRACK[i];
+      if (e.src !== S.source || e.sym !== S.symbol){ continue; }
+      var t0 = e.candle + e.bar;
+      if (t < t0) continue;
+      if (e.ep === null){ e.ep = price; changed = true; }
+      var mv = e.dir * (price - e.ep);
+      if (mv >= e.tgt){ e.res = "tp"; e.resMin = Math.round((t - t0) / 60); }
+      else if (mv <= -e.tgt){ e.res = "sl"; e.resMin = Math.round((t - t0) / 60); }
+      else if (t - t0 > 4 * 3600){ e.res = "none"; }
+      if (e.res){ TRACK.splice(i, 1); changed = true; }
+    }
+    if (changed){ logSave(); renderLog(); }
+  }
+  // Al cargar: retomar las que siguen en curso; las que quedaron sin seguimiento se marcan "?"
+  (function(){
+    var now = Date.now() / 1000;
+    LOG.forEach(function(e){
+      if (e.kind !== "cierre") return;
+      if (e.dir === undefined) e.dir = e.side === "buy" ? 1 : e.side === "sell" ? -1 : 0;
+      if (e.fav !== null && typeof e.fav === "number" && isNaN(e.fav)) e.fav = e.adv = e.next = "na";
+      if (e.res === undefined || e.res === null){
+        if (e.ep !== undefined && e.ep !== null && now - (e.candle + e.bar) < 4 * 3600 && e.tgt) TRACK.push(e);
+        else e.res = "?";
+      }
+    });
+  })();
+  // Cuando cierra una vela, completa el movimiento de la vela siguiente para las alertas de la vela anterior
   function logOutcome(closed){
     var changed = false;
     for (var i = 0; i < LOG.length; i++){
       var e = LOG[i];
       if (e.kind !== "cierre" || e.fav !== null || e.src !== S.source || e.sym !== S.symbol || e.bar !== S.bar) continue;
       if (e.candle + e.bar !== closed.time) continue;
-      if (e.side === "buy"){ e.fav = closed.high - e.entry; e.adv = e.entry - closed.low; e.next = closed.close - e.entry; }
-      else if (e.side === "sell"){ e.fav = e.entry - closed.low; e.adv = closed.high - e.entry; e.next = e.entry - closed.close; }
-      else { e.fav = e.adv = e.next = NaN; }
+      var d = e.dir !== undefined ? e.dir : (e.side === "buy" ? 1 : e.side === "sell" ? -1 : 0);
+      if (d > 0){ e.fav = closed.high - e.entry; e.adv = e.entry - closed.low; e.next = closed.close - e.entry; }
+      else if (d < 0){ e.fav = e.entry - closed.low; e.adv = closed.high - e.entry; e.next = e.entry - closed.close; }
+      else { e.fav = e.adv = e.next = "na"; }
       changed = true;
     }
     if (changed){ logSave(); renderLog(); }
   }
-  function usd(v){ return v === null ? "…" : isNaN(v) ? "—" : (v > 0 ? "+" : "") + v.toFixed(2); }
+  function isNum(v){ return typeof v === "number" && !isNaN(v); }
+  function usd(v){ return v === null || v === undefined ? "…" : !isNum(v) ? "—" : (v > 0 ? "+" : "") + v.toFixed(2); }
+  function num2(v){ return isNum(v) ? (Math.round(v * 100) / 100).toFixed(2).replace(".", ",") : "—"; }
   function dmy(t){ var d = new Date(t * 1000); return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + " " + hhmm(t); }
   function renderLog(){
     var b = $("logBody"); if (!b) return;
-    if (!LOG.length){ b.innerHTML = '<tr><td colspan="8" class="note">Todavía no hay alertas registradas.</td></tr>'; $("logSum").textContent = ""; return; }
-    var h = "", n = 0, good = 0, bad = 0;
+    if (!LOG.length){ b.innerHTML = '<tr><td colspan="13" class="note">Todavía no hay alertas registradas.</td></tr>'; $("logSum").textContent = ""; return; }
+    var h = "", tp = 0, sl = 0;
     for (var i = 0; i < LOG.length; i++){
-      var e = LOG[i];
+      var e = LOG[i], cl = e.kind === "cierre";
+      var dlt = isNum(e.delta) ? '<span class="' + (e.delta * (e.dir || 0) > 0 ? "pos" : e.delta * (e.dir || 0) < 0 ? "neg" : "") + '">' + (e.delta > 0 ? "+" : "") + num2(e.delta) + '</span>' : "—";
+      var res = !cl ? "" : e.res === "tp" ? '<span class="pos">+' + e.tgt + ' primero</span> (' + e.resMin + ' min)'
+              : e.res === "sl" ? '<span class="neg">−' + e.tgt + ' primero</span> (' + e.resMin + ' min)'
+              : e.res === "none" ? "ninguno en 4 h" : e.res === "?" ? "sin seguimiento" : e.tgt ? "en curso…" : "—";
+      if (cl && e.res === "tp") tp++;
+      if (cl && e.res === "sl") sl++;
       h += '<tr><td class="num">' + dmy(e.at) + '</td><td class="num">' + e.tf + ' ' + hhmm(e.candle) + (e.bar < 60 ? ":" + String(new Date(e.candle * 1000).getSeconds()).padStart(2, "0") : "") + '</td>' +
-           '<td>' + (e.kind === "cierre" ? "Al cierre" : "Antes") + '</td>' +
+           '<td>' + (cl ? "Al cierre" : "Antes") + '</td>' +
            '<td>' + e.arrow + ' ' + e.val + ' % · ' + e.shape + ' ' + e.sig + (e.verdict ? ' (' + e.verdict + ')' : '') + '</td>' +
-           '<td class="num">' + (Math.round((e.entry + (e.off || 0)) * 100) / 100) + '</td>';
-      if (e.kind === "cierre"){
-        h += '<td class="num pos">' + usd(e.fav) + '</td><td class="num neg">' + usd(e.adv === null || isNaN(e.adv) ? e.adv : -e.adv) + '</td>' +
+           '<td>' + (e.dir > 0 ? '<span class="pos">COMPRA</span>' : e.dir < 0 ? '<span class="neg">VENTA</span>' : "—") + '</td>' +
+           '<td class="num">' + (Math.round((e.entry + (e.off || 0)) * 100) / 100) + '</td>' +
+           '<td class="num">' + dlt + '</td><td class="num">' + num2(e.clv) + '</td><td class="num">' + num2(e.rvol) + '</td>';
+      if (cl){
+        h += '<td>' + res + '</td><td class="num pos">' + usd(e.fav) + '</td><td class="num neg">' + usd(isNum(e.adv) ? -e.adv : e.adv) + '</td>' +
              '<td class="num ' + (e.next > 0 ? "pos" : e.next < 0 ? "neg" : "") + '">' + usd(e.next) + '</td></tr>';
-        if (e.fav !== null && !isNaN(e.fav)){ n++; if (e.fav >= 10) good++; if (e.adv >= 10) bad++; }
-      } else h += '<td colspan="3" class="note">—</td></tr>';
+      } else h += '<td colspan="4" class="note">—</td></tr>';
     }
     b.innerHTML = h;
-    $("logSum").textContent = n ? "De " + n + " alertas al cierre con resultado: en " + good + " la vela siguiente llegó a +10 USD a favor; en " + bad + " llegó a 10 USD en contra." : "";
+    var n = tp + sl;
+    $("logSum").textContent = n ? "Con resultado: " + n + " · tocó primero el objetivo en " + tp + " (" + Math.round(tp / n * 100) + " %), el stop en " + sl + ". Con objetivo y stop iguales y 0,40 de costo hace falta más del 52 % para ganar." : "";
   }
   function logCsv(){
-    var rows = [["fecha","fuente","simbolo","temporalidad","vela","aviso","flecha","porcentaje","forma","senal","veredicto","cierre","ajuste_broker","sig_max_a_favor","sig_max_en_contra","sig_cierre"]];
+    var rows = [["fecha","fuente","simbolo","temporalidad","vela","aviso","flecha","porcentaje","forma","senal","veredicto","operacion","cierre","ajuste_broker","delta","clv","vol_relativo","objetivo","entrada","primero","minutos","sig_max_a_favor","sig_max_en_contra","sig_cierre"]];
     LOG.slice().reverse().forEach(function(e){
       rows.push([new Date(e.at * 1000).toISOString(), e.src, e.sym, e.tf, new Date(e.candle * 1000).toISOString(), e.kind, e.arrow, e.val, e.shape, e.sig, e.verdict,
-                 e.entry, e.off || 0, e.fav === null || isNaN(e.fav) ? "" : e.fav.toFixed(2), e.adv === null || isNaN(e.adv) ? "" : e.adv.toFixed(2),
-                 e.next === null || isNaN(e.next) ? "" : e.next.toFixed(2)]);
+                 e.dir > 0 ? "compra" : e.dir < 0 ? "venta" : "", e.entry, e.off || 0,
+                 isNum(e.delta) ? e.delta : "", isNum(e.clv) ? e.clv : "", isNum(e.rvol) ? e.rvol : "", e.tgt || "", isNum(e.ep) ? e.ep : "",
+                 e.res === "tp" ? "objetivo" : e.res === "sl" ? "stop" : e.res === "none" ? "ninguno" : "", isNum(e.resMin) ? e.resMin : "",
+                 isNum(e.fav) ? e.fav.toFixed(2) : "", isNum(e.adv) ? e.adv.toFixed(2) : "", isNum(e.next) ? e.next.toFixed(2) : ""]);
     });
-    var csv = rows.map(function(r){ return r.map(function(v){ v = String(v === undefined ? "" : v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
+    var csv = rows.map(function(r){ return r.map(function(v){ v = String(v === undefined || v === null ? "" : v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
     var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type:"text/csv;charset=utf-8" }));
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type:"text/csv;charset=utf-8" }));
     a.download = "alertas-volumen-xauusd.csv"; document.body.appendChild(a); a.click(); a.remove();
   }
 
@@ -718,25 +816,29 @@
     // 1) Antes del cierre: dentro de los últimos N segundos de la vela en curso (una vez por vela)
     var left = c0.time + S.bar - now;
     if (S.alPre && left > 0 && left <= preWin() && lastPre !== c0.time){
-      st = strength(analyze(c0));
-      var ap = st && analyze(c0).pat;
-      if (st && st.val >= S.thr && (!S.onlyBien || ap.verdict === "Bien")){
+      var a0 = analyze(c0); st = strength(a0);
+      var ap = st && a0.pat;
+      if (passes(c0, st, ap)){
         lastPre = c0.time; soundPre();
-        logAdd("antes", c0, st, ap);
+        logAdd("antes", c0, st, ap, a0, 0);
         showAlert("pre", "Faltan " + Math.ceil(left) + " s · vela " + hhmm(c0.time) + " marca " + st.side + " " + st.val + " % · patrón " + ap.shape + " " + ap.sideTxt + (ap.verdict ? " (" + ap.verdict + " por ahora)" : ""));
       }
     }
     // 2) Al cierre: la vela recién cerrada (con 1,5 s de margen para que lleguen los últimos datos)
-    var closed = null;
-    for (var i = 0; i < candles.length; i++) if (candles[i].time + S.bar + 1.5 <= now){ closed = candles[i]; break; }
-    if (closed && closed.time > lastClosed){
+    // Todas las velas cerradas que todavía no se evaluaron, de la más vieja a la más nueva
+    // (si la compu se suspendió pueden ser varias; solo la última hace sonar / avisar)
+    var pend = [];
+    for (var i = 0; i < candles.length; i++) if (candles[i].time + S.bar + 1.5 <= now && candles[i].time > lastClosed) pend.push(i);
+    for (var k = pend.length - 1; k >= 0; k--){
+      var ci = pend[k], closed = candles[ci], ac = analyze(closed);
       lastClosed = closed.time;
       logOutcome(closed);
-      st = strength(analyze(closed));
-      var cp = st && analyze(closed).pat;
-      if (st && st.val >= S.thr && (!S.onlyBien || cp.verdict === "Bien")){
+      st = strength(ac);
+      var cp = st && ac.pat;
+      if (passes(closed, st, cp)){
+        logAdd("cierre", closed, st, cp, ac, ci);
+        if (k > 0) continue;                                   // vela vieja: solo se registra
         var txt = "Cerró la vela " + hhmm(closed.time) + " con " + st.side + " " + st.val + " % · patrón " + cp.shape + " " + cp.sideTxt + (cp.verdict ? " (" + cp.verdict + ")" : "");
-        logAdd("cierre", closed, st, cp);
         if (S.alClose){ soundClose(); showAlert("close", txt); }
         if (S.push) sendPush(S.symbol + " " + tfName() + " · " + st.side + " " + st.val + " %" + (cp.verdict === "Bien" ? " ✓" : ""),
                              txt + " · cierre " + fmt(closed.close));
@@ -767,6 +869,7 @@
     $("onlyBien").checked = !!S.onlyBien;
     $("push").checked = !!S.push; $("topic").value = S.topic;
     $("off").value = S.off || 0; syncMute();
+    $("agree").checked = !!S.agree; $("session").checked = !!S.session; $("tgt").value = S.tgt || 10;
     $("thr").value = S.thr; $("preSecs").value = S.preSecs;
     $("measureBox").classList.toggle("hide", isTicks());
     $("countAllBox").classList.toggle("hide", !isTicks());
@@ -782,6 +885,8 @@
     S.alPre = $("alPre").checked; S.alClose = $("alClose").checked;
     S.onlyBien = $("onlyBien").checked;
     S.push = $("push").checked;
+    S.agree = $("agree").checked; S.session = $("session").checked;
+    S.tgt = Math.max(1, Math.min(100, parseFloat(String($("tgt").value).replace(",", ".")) || 10));
     S.off = Math.round((parseFloat(String($("off").value).replace(",", ".")) || 0) * 100) / 100;
     S.topic = $("topic").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
     if (S.push && !S.topic) S.topic = randomTopic();
@@ -798,7 +903,7 @@
   });
   $("measure").addEventListener("change", function(){ readControls(); save(); dirty = true; });
   $("countAll").addEventListener("change", function(){ readControls(); save(); });
-  ["alPre", "alClose", "onlyBien", "push", "topic", "thr", "preSecs"].forEach(function(id){
+  ["alPre", "alClose", "onlyBien", "agree", "session", "push", "topic", "thr", "preSecs", "tgt"].forEach(function(id){
     $(id).addEventListener("change", function(){ audio(); readControls(); save(); dirty = true; });
   });
   function syncMute(){ var b = $("mute"); b.className = S.mute ? "on" : ""; b.textContent = S.mute ? "🔇 Silenciado" : "🔊 Sonido activo"; }
