@@ -437,18 +437,22 @@ def main():
         ok = ntfy(cfg, "Prueba · Volumen XAUUSD (servidor)", "Si ves esto, el servidor puede mandarte las alertas.", 5, ["bell"])
         print("Enviada." if ok else "No se pudo enviar.")
         return
-    loop = asyncio.new_event_loop()
-    tarea = loop.create_task(principal(cfg))
+    asyncio.run(correr(cfg))
+
+
+async def correr(cfg):
+    """Corre hasta Ctrl+C o hasta que systemd lo detenga, y cierra la conexión prolijamente."""
+    loop = asyncio.get_running_loop()
+    tarea = asyncio.current_task()
     for s in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(s, tarea.cancel)
         except NotImplementedError:
             pass
     try:
-        loop.run_until_complete(tarea)
+        await principal(cfg)
     except asyncio.CancelledError:
         log("Detenido")
-
 
 if __name__ == "__main__":
     main()
