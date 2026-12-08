@@ -83,6 +83,10 @@ Debajo del historial se anota cada vela que cumplió la condición de la alerta 
 - Delta, CLV, volumen relativo, ATR y POC marcado **no mejoran de forma pareja** en las dos mitades. Por eso se muestran en el registro, pero no se usan como filtro.
 - El único filtro que mejoró en las dos mitades y en casi todas las señales fue el **horario de Londres/Nueva York**. Con flecha ≥90 % + "Bien" + horario dio +0,16 USD por operación en la mitad de elección y +1,44 en la de confirmación, con +10/−10. Con +20/−10 dio +0,60 y +0,98. Son pocos casos (45 en la confirmación) y está apenas por encima de cubrir costos: es lo más prometedor, no algo probado.
 
+### Alertas sin la página abierta
+
+En [`servidor/`](servidor/) hay un script que hace la alerta al cierre en un servidor las 24 horas (por ejemplo, gratis en Oracle Cloud), con el mismo cálculo y los mismos filtros. Avisa por ntfy con COMPRAR o VENDER, sigue cada operación hasta ±objetivo y lleva su propio registro. Instrucciones paso a paso en [`servidor/LEEME.md`](servidor/LEEME.md).
+
 ### Notificación al celular (ntfy)
 
 La alerta al cierre también puede llegar al celular con [ntfy](https://ntfy.sh), gratis y sin cuenta:

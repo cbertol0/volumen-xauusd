@@ -1,0 +1,4 @@
+
+# servidor de alertas: configuración y registro propios de cada instalación
+servidor/config.json
+servidor/registro.csv

@@ -1,0 +1,15 @@
+[Unit]
+Description=Alertas de Volumen XAUUSD (ntfy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/volumen-xauusd/servidor
+ExecStart=/usr/bin/python3 /home/ubuntu/volumen-xauusd/servidor/alertas.py
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

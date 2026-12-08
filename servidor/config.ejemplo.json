@@ -1,0 +1,13 @@
+{
+  "tema_ntfy": "volxau-CAMBIAR-ESTO",
+  "simbolo": "XAUUSDT",
+  "temporalidad_min": 15,
+  "umbral": 90,
+  "solo_bien": true,
+  "flecha_y_senal_coinciden": false,
+  "solo_horario_londres_ny": true,
+  "objetivo_usd": 10,
+  "ajuste_broker": 0,
+  "avisar_resultado": true,
+  "zona_horaria": "America/Argentina/Buenos_Aires"
+}
