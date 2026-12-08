@@ -151,7 +151,7 @@
     <div class="card"><h2>Perfil del período</h2><canvas id="gprof"></canvas>
       <div class="note">Máx. volumen: <b class="num" id="gpoc">—</b></div></div>
     <div class="card"><h2>Por vela (la más nueva a la derecha)</h2><div id="cols"></div>
-      <div class="note"><span class="mark hit">✓ alerta</span> cerró en "Bien" y cumple la alerta (umbral y filtros marcados) · <span class="mark ok">✓ Bien</span> cerró a favor de la vela pero no cumple el umbral o algún filtro<span id="hitsInfo"></span></div></div>
+      <div class="note"><span class="mark hit">✓ COMPRAR / VENDER</span> cumple la alerta al cierre (umbral y filtros marcados): es la que avisa al celular · <span class="mark ok">✓ Bien</span> cerró a favor de la vela pero no cumple la alerta<span id="hitsInfo"></span></div></div>
   </section>
 
   <section>
@@ -589,8 +589,10 @@
       var c = candles[i], a = an[i], el = document.createElement("div");
       // Marca de velas cerradas a favor: "Bien" (señal a favor del color) y, si además llegó al umbral, la que habría alertado
       var mk = "empty", st = strength(a);
-      if (i > 0 && a && a.pat.verdict === "Bien"){
-        if (passes(c, st, a.pat)){ mk = "hit"; hits++; } else { mk = "ok"; oks++; }
+      // La marca "alerta" es exactamente la condición que dispara la alerta al cierre (umbral + filtros marcados)
+      if (i > 0 && a){
+        if (passes(c, st, a.pat)){ mk = "hit"; hits++; }
+        else if (a.pat.verdict === "Bien"){ mk = "ok"; oks++; }
       }
       el.className = "col" + (i === 0 ? " now" : "") + (mk === "hit" ? " hit" : "");
       var barColor = c.close < c.open ? css("--down") : c.close > c.open ? css("--up") : css("--flat");
@@ -603,7 +605,7 @@
         '<div class="vbar"><i style="height:' + (maxTot ? Math.round(tot[i] / maxTot * 100) : 0) + '%;background:' + barColor + '"></i></div>' +
         '<div class="cnt num">' + vol(tot[i]) + ' ' + unit() + '</div>' +
         '<div class="time num">' + hhmm(c.time) + '</div>' +
-        '<div class="mark ' + mk + '">' + (mk === "hit" ? "✓ alerta" : mk === "ok" ? "✓ Bien" : "·") + '</div>';
+        '<div class="mark ' + mk + '">' + (mk === "hit" ? (tradeDir(st, a.pat) > 0 ? "✓ COMPRAR" : "✓ VENDER") : mk === "ok" ? "✓ Bien" : "·") + '</div>';
       cols.appendChild(el);
       if (a) drawProfile(el.querySelector("canvas"), a.levels, a.max, c.ref, a.poc);
     }
