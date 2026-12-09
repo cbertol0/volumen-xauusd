@@ -201,6 +201,11 @@ def hhmm(t):
     return local(t).strftime("%H:%M")
 
 
+def rango(t, bar):
+    """Vela como rango de horas: 20:00–20:15 (empieza–termina)."""
+    return f"{hhmm(t)}–{hhmm(t + bar)}"
+
+
 # ======================================================================= motor
 class Motor:
     def __init__(self, cfg):
@@ -251,7 +256,7 @@ class Motor:
         if not a:
             return
         txt = f"{a['flecha']} {a['val']} % · {a['shape']} {a['sig']}" + (f" ({a['verdict']})" if a["verdict"] else "")
-        log(f"Cerró {hhmm(v.t)}: {txt} · cierre {precio(self.cfg, v.c)} · {v.n} operaciones" + ("" if completa else " · (incompleta, no se evalúa)"))
+        log(f"Cerró vela {rango(v.t, self.bar)}: {txt} · cierre {precio(self.cfg, v.c)} · {v.n} operaciones" + ("" if completa else " · (incompleta, no se evalúa)"))
         if not completa or not cumple(self.cfg, v, a):
             return
         d = direccion(self.cfg, a)
@@ -261,11 +266,11 @@ class Motor:
         orden = "COMPRAR" if d > 0 else "VENDER"
         tf = f"M{self.bar // 60}" if self.bar < 3600 else f"H{self.bar // 3600}"
         titulo = f"{orden} · {self.cfg['simbolo']} {tf} · {a['flecha']} {a['val']} %" + (" ✓" if a["verdict"] == "Bien" else "")
-        msg = f"Cerró la vela {hhmm(v.t)} con {txt} · cierre {precio(self.cfg, v.c)}"
+        msg = f"Cerró la vela {rango(v.t, self.bar)} con {txt} · cierre {precio(self.cfg, v.c)}"
         log("ALERTA:", titulo)
         ntfy(self.cfg, titulo, msg, 5, ["green_circle" if d > 0 else "red_circle"])
         self.seguimiento.append({
-            "fecha": ahora().strftime("%Y-%m-%d %H:%M:%S"), "vela": local(v.t).strftime("%Y-%m-%d %H:%M"),
+            "fecha": ahora().strftime("%Y-%m-%d %H:%M:%S"), "vela": local(v.t).strftime("%Y-%m-%d ") + rango(v.t, self.bar),
             "t0": v.t + self.bar, "flecha": a["flecha"], "porcentaje": a["val"], "forma": a["shape"], "senal": a["sig"],
             "veredicto": a["verdict"], "operacion": "compra" if d > 0 else "venta", "dir": d, "cierre": round(v.c, 2),
             "delta": delta, "clv": clv, "vol_relativo": rvol, "objetivo": self.cfg["objetivo_usd"], "entrada": None,
@@ -305,7 +310,7 @@ class Motor:
         log(f"Resultado vela {e['vela']} ({e['operacion']}): {res} · {e['minutos']} min")
         if self.cfg["avisar_resultado"]:
             gano, total = self.resumen()
-            ntfy(self.cfg, f"Resultado {e['operacion'].upper()} vela {e['vela'][-5:]}: {res}",
+            ntfy(self.cfg, f"Resultado {e['operacion'].upper()} vela {e['vela'][11:]}: {res}",
                  f"Entrada {precio(self.cfg, e['entrada'])} · {e['minutos']} min." + (f" Acumulado: {gano} de {total} tocaron primero el objetivo ({round(gano / total * 100)} %)." if total else ""),
                  3, ["white_check_mark" if e["resultado"] == "objetivo" else "x" if e["resultado"] == "stop" else "zzz"])
 
