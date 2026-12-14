@@ -129,6 +129,16 @@ scp -i "C:\Users\TU_USUARIO\oracle\ssh-key.key" ubuntu@IP_PUBLICA:volumen-xauusd
 
 Queda en la carpeta donde estés parado en PowerShell y se abre con Excel o Google Sheets.
 
+## Bot de Telegram (opcional)
+
+Con el bot manejás el servidor desde el celular: botones de **📊 Estado · 🕯 Velas · 📈 Registro · ⚙️ Config · ⏸ Pausar · ▶️ Reanudar** y comandos para cambiar la configuración al instante (`umbral 80`, `bien si`, `flecha no`, `horario si`, `objetivo 10`, `ajuste -2.76`). Las alertas y los resultados también te llegan por ahí, además de por ntfy.
+
+1. En Telegram, abrí **@BotFather** → `/newbot` → elegí un nombre y un usuario que termine en `bot`. Te da un **token** (algo como `123456789:AAH...`).
+2. En la PC, doble clic en **configurar-telegram.bat**, pegá el token y Enter. Queda guardado en el servidor en `servidor/telegram.json` (no en el repo) y reinicia el servicio.
+3. Abrí tu bot en Telegram y mandale cualquier mensaje. **El primer chat que le escribe queda vinculado** y desde ahí ignora a cualquier otro. Te llega un aviso por ntfy confirmando el vínculo.
+
+Los cambios que hacés desde el bot se guardan en el `config.json` del servidor. Si después usás `subir-configuracion.bat`, el archivo de la PC los pisa: usá siempre una sola de las dos formas.
+
 ## A tener en cuenta
 
 - **Oracle puede recuperar las máquinas gratis que considera "ociosas".** Este script usa muy poco procesador, así que podría pasarle. Si un día te llega el aviso de SIN DATOS y no vuelve, o Oracle te manda un mail avisando, la forma de evitarlo es pasar la cuenta a **Pay As You Go**. Lo de Always Free sigue sin costo, pero dejan de recuperarte la máquina. Lo podés hacer desde el principio o esperar a ver si pasa.

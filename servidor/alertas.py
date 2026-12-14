@@ -44,6 +44,9 @@ DEFAULTS = {
     "avisar_resultado": True,
     "registro": "registro.csv",
     "zona_horaria": "America/Argentina/Buenos_Aires",
+    "telegram_token": "",        # token del bot (de @BotFather); vacío = sin Telegram
+    "telegram_chat_id": 0,       # tu chat; el bot solo le responde a este
+    "pausado": False,            # con el bot: alertas en pausa (se evalúa igual, no avisa)
 }
 ZONA = None                      # se fija al cargar la configuración
 
@@ -77,11 +80,29 @@ def cargar_config(path):
         ZONA = ZoneInfo(cfg["zona_horaria"])
     except Exception as e:
         print("Zona horaria no disponible, uso la del servidor:", repr(e))
+    cfg["_path"] = os.path.abspath(path)
+    # Credenciales de Telegram en un archivo aparte (así subir config.json no las borra)
+    cfg["_tg_path"] = os.path.join(os.path.dirname(cfg["_path"]), "telegram.json")
+    if os.path.exists(cfg["_tg_path"]):
+        with open(cfg["_tg_path"], encoding="utf-8") as f:
+            cfg.update({k: v for k, v in json.load(f).items() if k in ("telegram_token", "telegram_chat_id")})
     cfg["simbolo"] = cfg["simbolo"].upper()
     cfg["bar"] = int(cfg["temporalidad_min"]) * 60
     if not os.path.isabs(cfg["registro"]):
         cfg["registro"] = os.path.join(os.path.dirname(os.path.abspath(path)), cfg["registro"])
     return cfg
+
+
+def guardar_config(cfg, claves):
+    """Guarda en config.json solo las claves indicadas, respetando el resto del archivo."""
+    with open(cfg["_path"], encoding="utf-8") as f:
+        actual = json.load(f)
+    for k in claves:
+        actual[k] = cfg[k]
+    tmp = cfg["_path"] + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(actual, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, cfg["_path"])
 
 
 # ======================================================================= cálculo
@@ -193,6 +214,17 @@ def ntfy(cfg, titulo, mensaje, prioridad=5, tags=None):
     return False
 
 
+TELEGRAM = None                  # se fija en principal() si hay token
+
+
+def aviso(cfg, titulo, mensaje, prioridad=5, tags=None):
+    """Manda el aviso por ntfy y, si está configurado, también por Telegram."""
+    ok = ntfy(cfg, titulo, mensaje, prioridad, tags)
+    if TELEGRAM:
+        TELEGRAM.enviar_aviso(titulo, mensaje, prioridad)
+    return ok
+
+
 def precio(cfg, p):
     return f"{p + cfg['ajuste_broker']:.2f}"
 
@@ -220,6 +252,9 @@ class Motor:
         self.seguimiento = []            # operaciones abiertas en seguimiento
         self.primera_vela = True         # la vela en curso al arrancar puede estar incompleta
         self.conectado = False           # en vivo y sin huecos pendientes: recién ahí el reloj puede cerrar velas
+        self.inicio = time.time()
+        self.ultimas = deque(maxlen=12)  # últimas velas cerradas (texto), para el bot
+        self.alertas = deque(maxlen=50)  # (inicio de vela, título) de las alertas mandadas
 
     # ---------- operaciones
     def operacion(self, aid, t, p, q, vendedor):
@@ -230,7 +265,7 @@ class Motor:
         if self.avisado_sin_datos:
             self.avisado_sin_datos = False
             log("Vuelven a llegar datos")
-            ntfy(self.cfg, "Volumen XAUUSD · datos restablecidos", "Vuelven a llegar operaciones de Binance.", 3, ["white_check_mark"])
+            aviso(self.cfg, "Volumen XAUUSD · datos restablecidos", "Vuelven a llegar operaciones de Binance.", 3, ["white_check_mark"])
         b = int(t // self.bar) * self.bar
         if self.vela is None:
             self.vela = Vela(b, p)
@@ -256,9 +291,16 @@ class Motor:
         if not a:
             return
         txt = f"{a['flecha']} {a['val']} % · {a['shape']} {a['sig']}" + (f" ({a['verdict']})" if a["verdict"] else "")
-        log(f"Cerró vela {rango(v.t, self.bar)}: {txt} · cierre {precio(self.cfg, v.c)} · {v.n} operaciones" + ("" if completa else " · (incompleta, no se evalúa)"))
+        linea = f"{rango(v.t, self.bar)}: {txt} · cierre {precio(self.cfg, v.c)}"
+        log(f"Cerró vela {linea} · {v.n} operaciones" + ("" if completa else " · (incompleta, no se evalúa)"))
         if not completa or not cumple(self.cfg, v, a):
+            self.ultimas.append(linea)
             return
+        if self.cfg.get("pausado"):
+            self.ultimas.append(linea + " · (alerta en pausa)")
+            log("Alerta no enviada: las alertas están en pausa")
+            return
+        self.ultimas.append(linea + " · 🔔")
         d = direccion(self.cfg, a)
         rng = v.h - v.l
         delta = round((v.buy - v.sell) / v.vol, 3) if v.vol else None
@@ -268,7 +310,8 @@ class Motor:
         titulo = f"{orden} · {self.cfg['simbolo']} {tf} · {a['flecha']} {a['val']} %" + (" ✓" if a["verdict"] == "Bien" else "")
         msg = f"Cerró la vela {rango(v.t, self.bar)} con {txt} · cierre {precio(self.cfg, v.c)}"
         log("ALERTA:", titulo)
-        ntfy(self.cfg, titulo, msg, 5, ["green_circle" if d > 0 else "red_circle"])
+        self.alertas.append((v.t, titulo))
+        aviso(self.cfg, titulo, msg, 5, ["green_circle" if d > 0 else "red_circle"])
         self.seguimiento.append({
             "fecha": ahora().strftime("%Y-%m-%d %H:%M:%S"), "vela": local(v.t).strftime("%Y-%m-%d ") + rango(v.t, self.bar),
             "t0": v.t + self.bar, "flecha": a["flecha"], "porcentaje": a["val"], "forma": a["shape"], "senal": a["sig"],
@@ -310,7 +353,7 @@ class Motor:
         log(f"Resultado vela {e['vela']} ({e['operacion']}): {res} · {e['minutos']} min")
         if self.cfg["avisar_resultado"]:
             gano, total = self.resumen()
-            ntfy(self.cfg, f"Resultado {e['operacion'].upper()} vela {e['vela'][11:]}: {res}",
+            aviso(self.cfg, f"Resultado {e['operacion'].upper()} vela {e['vela'][11:]}: {res}",
                  f"Entrada {precio(self.cfg, e['entrada'])} · {e['minutos']} min." + (f" Acumulado: {gano} de {total} tocaron primero el objetivo ({round(gano / total * 100)} %)." if total else ""),
                  3, ["white_check_mark" if e["resultado"] == "objetivo" else "x" if e["resultado"] == "stop" else "zzz"])
 
@@ -334,7 +377,7 @@ class Motor:
         if not self.avisado_sin_datos and now - self.ultimo_dato > SIN_DATOS_SEG:
             self.avisado_sin_datos = True
             log("Sin datos hace más de 5 minutos")
-            ntfy(self.cfg, "Volumen XAUUSD · SIN DATOS", "Hace más de 5 minutos que no llegan operaciones de Binance. Las alertas están frenadas hasta que vuelvan.", 4, ["warning"])
+            aviso(self.cfg, "Volumen XAUUSD · SIN DATOS", "Hace más de 5 minutos que no llegan operaciones de Binance. Las alertas están frenadas hasta que vuelvan.", 4, ["warning"])
 
 
 # ======================================================================= Binance
@@ -425,11 +468,19 @@ async def principal(cfg):
         f"flecha=señal: {cfg['flecha_y_senal_coinciden']} · horario Londres/NY: {cfg['solo_horario_londres_ny']} · "
         f"objetivo ±{cfg['objetivo_usd']} · tema {cfg['tema_ntfy']}")
     await asyncio.get_running_loop().run_in_executor(None, arranque, motor, cfg["simbolo"], cfg["bar"])
-    ntfy(cfg, "Volumen XAUUSD · servidor en marcha",
+    global TELEGRAM
+    if cfg.get("telegram_token"):
+        import telegram_bot
+        TELEGRAM = telegram_bot.Bot(cfg, motor, sys.modules[__name__])
+    aviso(cfg, "Volumen XAUUSD · servidor en marcha",
          f"Vigilando {cfg['simbolo']} M{cfg['bar'] // 60}. Umbral {cfg['umbral']} %"
          + (", solo Bien" if cfg["solo_bien"] else "") + (", flecha = señal" if cfg["flecha_y_senal_coinciden"] else "")
-         + (", de 4 a 13 h" if cfg["solo_horario_londres_ny"] else "") + ".", 3, ["rocket"])
-    await asyncio.gather(escuchar(motor, cfg), reloj(motor))
+         + (", de 4 a 13 h" if cfg["solo_horario_londres_ny"] else "")
+         + (". ALERTAS EN PAUSA" if cfg.get("pausado") else "") + ".", 3, ["rocket"])
+    tareas = [escuchar(motor, cfg), reloj(motor)]
+    if TELEGRAM:
+        tareas.append(TELEGRAM.correr())
+    await asyncio.gather(*tareas)
 
 
 def main():

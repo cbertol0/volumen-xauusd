@@ -3,3 +3,5 @@
 servidor/config.json
 servidor/registro.csv
 __pycache__/
+servidor/telegram.json
+servidor/config.json.tmp
