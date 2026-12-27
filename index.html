@@ -28,7 +28,8 @@
   #status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding-bottom:7px;text-align:right}
   #dot{width:9px;height:9px;border-radius:50%;background:var(--flat);flex:none}
   #dot.ok{background:var(--up)} #dot.bad{background:var(--down)} #dot.load{background:var(--gold)}
-  main{padding:14px 16px 24px;display:grid;gap:14px}
+  main{padding:14px 16px 24px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+  main section,main .card{min-width:0}
   .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
   .card h2{margin:0 0 8px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
@@ -40,8 +41,8 @@
   .note{margin-top:8px;font-size:12.5px;color:var(--muted)}
   .note b{color:var(--text);font-weight:600}
   .big{font-size:30px;font-weight:700}
-  .wrap{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:stretch}
-  @media (max-width:760px){.wrap{grid-template-columns:1fr}}
+  .wrap{display:grid;grid-template-columns:190px minmax(0,1fr);gap:14px;align-items:stretch}
+  @media (max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
   #cols{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
   .col{flex:1 0 92px;min-width:92px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
     padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -50,10 +51,11 @@
   .mark{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap}
   .mark.hit{background:#3fbf6f;color:#0b1a10} .mark.ok{background:transparent;color:#7ee2a0;border:1px solid #2f6a43}
   .mark.empty{visibility:hidden}
-  #logTbl{width:100%;border-collapse:collapse;font-size:12.5px}
-  #logTbl th{text-align:left;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
-  #logTbl td{padding:4px 6px;border-bottom:1px solid #222a37;white-space:nowrap}
-  #logTbl .pos{color:var(--up)} #logTbl .neg{color:var(--down)}
+  #logTbl,#tdTbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  #logTbl th,#tdTbl th{text-align:left;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  #tdTbl td:last-child{white-space:normal}
+  #logTbl td,#tdTbl td{padding:4px 6px;border-bottom:1px solid #222a37;white-space:nowrap}
+  #logTbl .pos,#tdTbl .pos{color:var(--up)} #logTbl .neg,#tdTbl .neg{color:var(--down)}
   .logwrap{overflow-x:auto;max-height:320px;overflow-y:auto}
   .logbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
   .logbar button,#mute{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer}
@@ -145,6 +147,13 @@
       <div class="note">Cierra en <b class="num" id="left">—</b> · <span class="num" id="ticksInfo"></span><span id="skew"></span></div>
       <div class="note" title="Se suma a todos los precios que muestra la página (no cambia el cálculo). Ponés: precio en MT5 menos precio de acá. O escribí el precio de MT5 en el segundo casillero y tocá Igualar.">Ajuste al bróker: <input id="off" type="number" step="0.01" value="0"> USD · precio MT5 <input id="mt5" type="number" step="0.01" placeholder="ej. 4210.35" style="width:90px;min-width:0;padding:3px 5px"> <button id="eqMt5" type="button" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;cursor:pointer">Igualar</button></div>
       <div class="note" id="srcNote"></div></div>
+  </section>
+
+  <section>
+    <div class="card"><h2>Señal Tendencia (en prueba)</h2>
+      <div id="tdNow" class="note" style="margin:0">—</div>
+      <div class="logwrap" id="tdWrap" hidden><table id="tdTbl"><thead><tr><th>Fecha</th><th>Aviso</th><th>Detalle</th></tr></thead><tbody id="tdBody"></tbody></table></div>
+      <div class="note">Espera un impulso fuerte, que el precio vuelva a la zona de poco volumen de ese impulso y que aparezcan órdenes grandes a favor. Da entrada, stop y objetivo de 2,5 veces el riesgo. La calcula el servidor, que manda el aviso al tema de ntfy de arriba. <b>En un año de datos acertó 1 de cada 3 y quedó apenas positiva, sin alcanzar para descartar que sea suerte.</b> La señal ▲/▼ de volumen, en el mismo año, acertó lo mismo que el azar.</div></div>
   </section>
 
   <section class="wrap">
@@ -793,6 +802,41 @@
     a.download = "alertas-volumen-xauusd.csv"; document.body.appendChild(a); a.click(); a.remove();
   }
 
+  /* ======================= señal Tendencia (la manda el servidor por ntfy) ======================= */
+  var TD = [], tdES = null, tdTopic = null;
+  try { TD = JSON.parse(localStorage.getItem("volxau_tend") || "[]") || []; } catch(e){ TD = []; }
+  function tdConnect(){
+    if (S.topic === tdTopic) return;
+    tdTopic = S.topic; if (tdES){ tdES.close(); tdES = null; }
+    if (S.topic && window.EventSource){
+      tdES = new EventSource("https://ntfy.sh/" + encodeURIComponent(S.topic) + "/sse?since=all");
+      tdES.onopen = function(){ tdES.ok = true; renderTd(); };
+      tdES.onerror = function(){ if (tdES) tdES.ok = false; renderTd(); };
+      tdES.onmessage = function(ev){
+        var d; try { d = JSON.parse(ev.data); } catch(e){ return; }
+        if (d.event !== "message" || !/TENDENCIA/.test(d.title || "") || TD.some(function(x){ return x.id === d.id; })) return;
+        TD.push({ id:d.id, t:d.time, title:String(d.title), msg:String(d.message || "") });
+        TD.sort(function(a, b){ return b.t - a.t; }); if (TD.length > 60) TD.length = 60;
+        try { localStorage.setItem("volxau_tend", JSON.stringify(TD)); } catch(e){}
+        if (/^(COMPRAR|VENDER)/.test(d.title) && Date.now() / 1000 - d.time < 120){ soundClose(); showAlert("close", d.title + " · " + d.message); }
+        renderTd();
+      };
+    }
+    renderTd();
+  }
+  function renderTd(){
+    $("tdNow").textContent = !S.topic ? "Escribí arriba tu tema de ntfy para ver acá las señales del servidor."
+      : !(tdES && tdES.ok) ? "Conectando con ntfy…" : TD.length ? "Conectado al tema " + S.topic + "." : "Conectado al tema " + S.topic + ". Todavía no llegó ninguna señal.";
+    $("tdWrap").hidden = !TD.length;
+    var b = $("tdBody"); b.textContent = "";
+    TD.slice(0, 20).forEach(function(x){
+      var tr = document.createElement("tr"), cl = /^COMPRAR|OBJETIVO/.test(x.title) ? "pos" : /^VENDER|STOP/.test(x.title) ? "neg" : "";
+      [[dmy(x.t), "num"], [x.title.replace(" (en prueba)", ""), cl], [x.msg, ""]].forEach(function(c){
+        var td = document.createElement("td"); td.textContent = c[0]; td.className = c[1]; tr.appendChild(td); });
+      b.appendChild(tr);
+    });
+  }
+
   function strength(a){
     if (!a) return null;
     return a.up >= a.down ? { side:"▲", val:a.up } : { side:"▼", val:a.down };
@@ -895,7 +939,7 @@
     S.off = Math.round((parseFloat(String($("off").value).replace(",", ".")) || 0) * 100) / 100;
     S.topic = $("topic").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
     if (S.push && !S.topic) S.topic = randomTopic();
-    $("topic").value = S.topic;
+    $("topic").value = S.topic; tdConnect();
     S.thr = Math.max(50, Math.min(100, parseInt($("thr").value, 10) || 90));
     S.preSecs = Math.max(3, Math.min(120, parseInt($("preSecs").value, 10) || 10));
   }
@@ -926,7 +970,7 @@
       setTimeout(function(){ $("logClear").dataset.sure = ""; $("logClear").textContent = "Borrar registro"; }, 4000); return; }
     LOG = []; logSave(); renderLog(); $("logClear").dataset.sure = ""; $("logClear").textContent = "Borrar registro";
   });
-  renderLog();
+  renderLog(); tdConnect();
   $("testPush").addEventListener("click", function(){
     readControls(); save();
     if (!S.topic){ S.topic = randomTopic(); $("topic").value = S.topic; save(); }

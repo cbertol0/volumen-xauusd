@@ -5,3 +5,5 @@ servidor/registro.csv
 __pycache__/
 servidor/telegram.json
 servidor/config.json.tmp
+servidor/tendencia_estado.json*
+servidor/registro_tendencia.csv

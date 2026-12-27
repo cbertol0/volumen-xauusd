@@ -11,7 +11,7 @@ Comandos: umbral 80 · bien si|no · flecha si|no · horario si|no · objetivo 1
 import asyncio, csv, json, re, time, unicodedata, urllib.parse, urllib.request
 from datetime import datetime
 
-TECLADO = {"keyboard": [["📊 Estado", "🕯 Velas"], ["📈 Registro", "⚙️ Config"], ["⏸ Pausar", "▶️ Reanudar"]],
+TECLADO = {"keyboard": [["📊 Estado", "🕯 Velas"], ["📈 Registro", "⚙️ Config"], ["🧭 Tendencia"], ["⏸ Pausar", "▶️ Reanudar"]],
            "resize_keyboard": True, "is_persistent": True}
 
 AYUDA = """Comandos (con o sin barra):
@@ -21,6 +21,8 @@ AYUDA = """Comandos (con o sin barra):
 • bien si | bien no
 • flecha si | flecha no
 • horario si | horario no   (4 a 13 h)
+• tendencia si | tendencia no   (avisos de la señal Tendencia)
+• volumen si | volumen no   (avisos de la señal de volumen)
 • objetivo 10   (± USD del seguimiento)
 • ajuste -2.76   (ajuste al bróker)
 
@@ -124,10 +126,13 @@ class Bot:
                 if not 50 <= v <= 100:
                     raise ValueError("el umbral tiene que estar entre 50 y 100")
                 self.cambiar(chat, "umbral", v)
-            elif cmd in ("bien", "flecha", "horario"):
+            elif cmd == "tendencia" and not arg:
+                self.enviar(chat, self.motor.tend.texto() if self.motor.tend else "🧭 La señal Tendencia no está funcionando. Fijate el registro del servidor.")
+            elif cmd in ("bien", "flecha", "horario", "tendencia", "volumen"):
                 if arg not in ("si", "no"):
                     raise ValueError(f"escribí «{cmd} si» o «{cmd} no»")
-                clave = {"bien": "solo_bien", "flecha": "flecha_y_senal_coinciden", "horario": "solo_horario_londres_ny"}[cmd]
+                clave = {"bien": "solo_bien", "flecha": "flecha_y_senal_coinciden", "horario": "solo_horario_londres_ny",
+                         "tendencia": "tendencia", "volumen": "alertas_volumen"}[cmd]
                 self.cambiar(chat, clave, arg == "si")
             elif cmd == "objetivo":
                 v = float(arg.replace(",", "."))
@@ -166,7 +171,8 @@ class Bot:
         self.enviar(chat, "✅ Listo, este bot quedó vinculado a vos. Desde ahora solo te respondo a vos.\n\n" + AYUDA)
 
     NOMBRES = {"umbral": "Umbral", "solo_bien": "Solo Bien", "flecha_y_senal_coinciden": "Flecha = señal",
-               "solo_horario_londres_ny": "Horario 4 a 13 h", "objetivo_usd": "Objetivo/stop", "ajuste_broker": "Ajuste al bróker"}
+               "solo_horario_londres_ny": "Horario 4 a 13 h", "objetivo_usd": "Objetivo/stop", "ajuste_broker": "Ajuste al bróker",
+               "tendencia": "Avisos de Tendencia", "alertas_volumen": "Avisos de volumen"}
 
     def cambiar(self, chat, clave, valor):
         antes = self.cfg.get(clave)
@@ -190,6 +196,8 @@ class Bot:
                 f"Horario 4 a 13 h: {_sino(c['solo_horario_londres_ny'])}\n"
                 f"Objetivo/stop: ±{c['objetivo_usd']} USD\n"
                 f"Ajuste al bróker: {c['ajuste_broker']}\n"
+                f"Avisos de volumen: {_sino(c.get('alertas_volumen', True))}\n"
+                f"Avisos de Tendencia: {_sino(c.get('tendencia', True))}\n"
                 f"Alertas: {'EN PAUSA' if c.get('pausado') else 'activas'}")
 
     def estado(self):

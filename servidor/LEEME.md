@@ -25,6 +25,8 @@
 | `objetivo_usd` | Distancia del objetivo y del stop para el seguimiento | `10` |
 | `ajuste_broker` | Se suma a los precios de los avisos, como en la página | `0` |
 | `avisar_resultado` | Mandar el segundo aviso con el resultado | `true` |
+| `tendencia` | Avisar la señal Tendencia (en prueba). Se registra siempre en `registro_tendencia.csv` | `true` |
+| `alertas_volumen` | Avisar la señal ▲/▼ de volumen | a gusto |
 | `zona_horaria` | Para que las horas de los avisos sean las de Argentina | `America/Argentina/Buenos_Aires` |
 
 Después de cambiar algo: `sudo systemctl restart volxau-alertas`.
@@ -131,7 +133,7 @@ Queda en la carpeta donde estés parado en PowerShell y se abre con Excel o Goog
 
 ## Bot de Telegram (opcional)
 
-Con el bot manejás el servidor desde el celular: botones de **📊 Estado · 🕯 Velas · 📈 Registro · ⚙️ Config · ⏸ Pausar · ▶️ Reanudar** y comandos para cambiar la configuración al instante (`umbral 80`, `bien si`, `flecha no`, `horario si`, `objetivo 10`, `ajuste -2.76`). Las alertas y los resultados también te llegan por ahí, además de por ntfy.
+Con el bot manejás el servidor desde el celular: botones de **📊 Estado · 🕯 Velas · 📈 Registro · ⚙️ Config · ⏸ Pausar · ▶️ Reanudar** y comandos para cambiar la configuración al instante (`umbral 80`, `bien si`, `flecha no`, `horario si`, `objetivo 10`, `ajuste -2.76`, `tendencia si`, `volumen no`). El botón **🧭 Tendencia** muestra el nivel que está esperando, la operación abierta y el registro de esa señal. Las alertas y los resultados también te llegan por ahí, además de por ntfy.
 
 1. En Telegram, abrí **@BotFather** → `/newbot` → elegí un nombre y un usuario que termine en `bot`. Te da un **token** (algo como `123456789:AAH...`).
 2. En la PC, doble clic en **configurar-telegram.bat**, pegá el token y Enter. Queda guardado en el servidor en `servidor/telegram.json` (no en el repo) y reinicia el servicio.

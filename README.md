@@ -84,6 +84,17 @@ Debajo del historial se anota cada vela que cumplió la condición de la alerta 
 - El filtro de horario, que en una prueba anterior de 60 días parecía prometedor, no se sostuvo con más datos.
 - Cambiar objetivo y stop cambia el porcentaje de acierto, no el resultado: +5/−15 acierta el 76 % y también pierde.
 
+### Señal Tendencia (en prueba)
+
+Aproximación con reglas fijas al método de Fabio Valentini (él opera Nasdaq y decide mirando el flujo de órdenes). La calcula el servidor (`servidor/tendencia.py`) con cada operación de Binance; la página muestra lo que el servidor manda al tema de ntfy (últimas 12 h, más lo que ya vio ese navegador).
+
+1. Impulso de 2 ATR (M15) o más que supera el extremo del impulso anterior.
+2. El precio vuelve al nodo de menor volumen de ese impulso.
+3. En los 30 minutos siguientes, un minuto cierra a favor con delta y órdenes grandes a favor, en cantidad inusual.
+4. Entrada en el minuto siguiente, stop detrás del retroceso, objetivo 2,5 veces el riesgo. Solo con el oro abierto.
+
+En un año dio 515 operaciones, 33 % de aciertos y +1,85 ± 2,00 USD por operación (lote 0,01, con costo): **no alcanza para descartar que sea suerte**. Las reglas quedaron congeladas el 27/12/2026, así que lo que se registre desde esa fecha es la prueba que vale. Detalle en la rama `estudio`, `backtest/resultados/modelo_tendencia.md`.
+
 ### Alertas sin la página abierta
 
 En [`servidor/`](servidor/) hay un script que hace la alerta al cierre en un servidor las 24 horas (por ejemplo, gratis en Oracle Cloud), con el mismo cálculo y los mismos filtros. Avisa por ntfy con COMPRAR o VENDER, sigue cada operación hasta ±objetivo y lleva su propio registro. Instrucciones paso a paso en [`servidor/LEEME.md`](servidor/LEEME.md).

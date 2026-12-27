@@ -47,6 +47,8 @@ DEFAULTS = {
     "telegram_token": "",        # token del bot (de @BotFather); vacío = sin Telegram
     "telegram_chat_id": 0,       # tu chat; el bot solo le responde a este
     "pausado": False,            # con el bot: alertas en pausa (se evalúa igual, no avisa)
+    "alertas_volumen": True,     # avisos de la señal de volumen de la vela (▲/▼)
+    "tendencia": True,           # avisos de la señal "Tendencia" (en prueba); se registra siempre
 }
 ZONA = None                      # se fija al cargar la configuración
 
@@ -215,6 +217,7 @@ def ntfy(cfg, titulo, mensaje, prioridad=5, tags=None):
 
 
 TELEGRAM = None                  # se fija en principal() si hay token
+VIGIA = None                     # señal Tendencia, para guardar su estado al salir
 
 
 def aviso(cfg, titulo, mensaje, prioridad=5, tags=None):
@@ -255,6 +258,7 @@ class Motor:
         self.inicio = time.time()
         self.ultimas = deque(maxlen=12)  # últimas velas cerradas (texto), para el bot
         self.alertas = deque(maxlen=50)  # (inicio de vela, título) de las alertas mandadas
+        self.tend = None                 # señal "Tendencia" (tendencia.Vigia)
 
     # ---------- operaciones
     def operacion(self, aid, t, p, q, vendedor):
@@ -274,6 +278,12 @@ class Motor:
             self.vela = Vela(b, p)
         self.vela.agregar(p, q, vendedor)
         self.seguir(t, p)
+        if self.tend:
+            try:
+                self.tend.operacion(aid, t, p, q, vendedor)
+            except Exception as e:           # un error acá nunca frena las alertas de siempre
+                log("Tendencia apagada por un error:", repr(e))
+                self.tend = None
 
     # ---------- cierre de vela
     def cerrar(self, v):
@@ -299,6 +309,9 @@ class Motor:
         if self.cfg.get("pausado"):
             self.ultimas.append(linea + " · (alerta en pausa)")
             log("Alerta no enviada: las alertas están en pausa")
+            return
+        if not self.cfg.get("alertas_volumen", True):
+            self.ultimas.append(linea + " · (aviso apagado)")
             return
         self.ultimas.append(linea + " · 🔔")
         d = direccion(self.cfg, a)
@@ -374,6 +387,8 @@ class Motor:
         now = time.time()
         if self.conectado and self.vela and now >= self.vela.t + self.bar + 3:
             self.cerrar(self.vela)
+        if self.tend:
+            self.tend.tic(self.conectado)
         if not self.avisado_sin_datos and now - self.ultimo_dato > SIN_DATOS_SEG:
             self.avisado_sin_datos = True
             log("Sin datos hace más de 5 minutos")
@@ -463,7 +478,14 @@ async def reloj(motor):
 
 
 async def principal(cfg):
+    global VIGIA
     motor = Motor(cfg)
+    try:
+        import tendencia, threading
+        VIGIA = motor.tend = tendencia.Vigia(cfg, sys.modules[__name__])
+        threading.Thread(target=motor.tend.cargar_historial, daemon=True).start()
+    except Exception as e:
+        log("No se pudo iniciar la señal Tendencia:", repr(e))
     log(f"Arranca · {cfg['simbolo']} M{cfg['bar'] // 60} · umbral {cfg['umbral']} % · Bien: {cfg['solo_bien']} · "
         f"flecha=señal: {cfg['flecha_y_senal_coinciden']} · horario Londres/NY: {cfg['solo_horario_londres_ny']} · "
         f"objetivo ±{cfg['objetivo_usd']} · tema {cfg['tema_ntfy']}")
@@ -508,6 +530,8 @@ async def correr(cfg):
     try:
         await principal(cfg)
     except asyncio.CancelledError:
+        if VIGIA:
+            VIGIA.guardar()
         log("Detenido")
 
 if __name__ == "__main__":
