@@ -75,13 +75,14 @@ Debajo del historial se anota cada vela que cumplió la condición de la alerta 
 - **Solo si la flecha y la señal coinciden:** suena solo si ▲ va con COMPRA o ▼ con VENTA.
 - **Solo de 4 a 13 h (Londres/NY):** suena solo con velas que empiezan entre las 7 y las 16 UTC.
 
-### Qué dice la prueba de filtros (60 días, Binance M15)
+### Qué dice el estudio de un año (Binance M15)
 
-[`backtest/filtros.py`](backtest/filtros.py) simula entrar en la apertura de la vela siguiente y cerrar en +10 o −10 (lo que toque primero, segundo a segundo), con 0,40 USD de costo. Prueba cada señal con los filtros que propuso la auditoría: delta, CLV, volumen relativo, rango contra ATR, POC marcado, flecha = señal y horario. Los datos se parten en dos: con los primeros 40 días se elige y con los últimos 20 se confirma. Resultados en [`backtest/resultados/filtros.md`](backtest/resultados/filtros.md).
+[`backtest/resultados/estudio.md`](backtest/resultados/estudio.md) evalúa la señal con todo el historial de XAUUSDT (dic 2025 a dic 2026): entrada en la apertura de la vela siguiente, 0,40 USD de costo, lo que toque primero. Reproduce exactamente las 396 alertas reales del servidor con las que se pudo cruzar.
 
-- Sin filtros, ninguna señal le gana al azar: todas quedan cerca de −0,40 USD por operación, que es el costo.
-- Delta, CLV, volumen relativo, ATR y POC marcado **no mejoran de forma pareja** en las dos mitades. Por eso se muestran en el registro, pero no se usan como filtro.
-- El único filtro que mejoró en las dos mitades y en casi todas las señales fue el **horario de Londres/Nueva York**. Con flecha ≥90 % + "Bien" + horario dio +0,16 USD por operación en la mitad de elección y +1,44 en la de confirmación, con +10/−10. Con +20/−10 dio +0,60 y +0,98. Son pocos casos (45 en la confirmación) y está apenas por encima de cubrir costos: es lo más prometedor, no algo probado.
+- **Ningún umbral da ventaja.** De 50 a 98 %, el acierto con +10/−10 queda entre 45 y 51 %, y el resultado es negativo en todos.
+- **Tampoco los filtros** (horario, delta, CLV, volumen relativo, tendencia de 1 h, 4 h o 1 día), la señal "Cuidado" ni operar al revés.
+- El filtro de horario, que en una prueba anterior de 60 días parecía prometedor, no se sostuvo con más datos.
+- Cambiar objetivo y stop cambia el porcentaje de acierto, no el resultado: +5/−15 acierta el 76 % y también pierde.
 
 ### Alertas sin la página abierta
 
