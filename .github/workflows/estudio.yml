@@ -2,7 +2,7 @@ name: Estudio de umbrales (datos)
 on:
   push:
     branches: [estudio]
-    paths: ["backtest/estudio_datos.py", ".github/workflows/estudio.yml"]
+    paths: ["backtest/estudio_minutos.py", ".github/workflows/estudio.yml"]
 permissions:
   contents: write
 jobs:
@@ -14,9 +14,9 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install numpy pandas
-      - run: python backtest/estudio_datos.py
+      - run: python backtest/estudio_minutos.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backtest/resultados/estudio.csv.gz
+          git add backtest/resultados/min.csv.gz backtest/resultados/niv.csv.gz
           git commit -m "Datos del estudio" && git push
